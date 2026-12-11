@@ -341,7 +341,7 @@
   </div>
 
   <script>
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwErPslJbShYzwWR9eBe0D3bvAxznouLzNsAKqfqjJzJYCMlwc_g3yvp0Id7odVZ7GD/exec';
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzrbWW6XkI900XkbrEKccPirVA9QYqWts3ShYzXWebHu1OE7Dlh6j7wXufzHPUtRsiiMg/exec';
     const urlParams = new URLSearchParams(window['location']['search']);
     const ACCESS_KEY = urlParams.get('key') || 'saocao888';
 
@@ -719,6 +719,14 @@
       });
 
       const rawGroups = Object.values(deptMap);
+      const fallbackCust = document.getElementById('customerName').value.trim();
+      const fallbackNote = document.getElementById('noteInput').value.trim();
+      if (rawGroups.length === 1 && !rawGroups[0].customer && fallbackCust) {
+        rawGroups[0].customer = fallbackCust;
+      }
+      if (rawGroups.length === 1 && !rawGroups[0].note && fallbackNote) {
+        rawGroups[0].note = fallbackNote;
+      }
       const groups = rawGroups.map(d => ({
         customer: d.customer,
         phone: d['phone'],

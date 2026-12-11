@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>挲草小廚x特色便當</title>
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
@@ -198,7 +199,6 @@
       border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer;
     }
 
-    /* 訂單確認明細彈窗 */
     .receipt-box {
       background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 10px;
       padding: 12px; font-size: 14px; line-height: 1.6;
@@ -292,7 +292,6 @@
     <button type="button" class="submit-btn" id="submitBtn" onclick="submitAllOrders()">確認送出訂單</button>
   </div>
 
-  <!-- 點餐規格彈窗 -->
   <div class="modal-mask" id="itemModal">
     <div class="modal">
       <h3 id="modalTitle">品項名稱</h3>
@@ -327,7 +326,6 @@
     </div>
   </div>
 
-  <!-- 客人訂單確認單彈窗 -->
   <div class="modal-mask" id="receiptModal">
     <div class="modal">
       <h3 style="color:#1b5e20;">✅ 訂單已送出</h3>
@@ -342,6 +340,7 @@
 
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzrbWW6XkI900XkbrEKccPirVA9QYqWts3ShYzXWebHu1OE7Dlh6j7wXufzHPUtRsiiMg/exec';
+    const LIFF_ID = '2013122826-pFYmEds6';
     const urlParams = new URLSearchParams(window['location']['search']);
     const ACCESS_KEY = urlParams.get('key') || 'saocao888';
 
@@ -662,7 +661,7 @@
       });
 
       return (
-        `🆕 新增訂單通知：\n\n` +
+        `🍱 訂購明細確認：\n\n` +
         `📅 日期：${date}\n\n` +
         blocks.join('\n──────────\n') +
         `\n━━━━━━━━━━\n` +
@@ -679,6 +678,9 @@
 
     function closeReceiptModal() {
       document.getElementById('receiptModal').classList.remove('show');
+      if (typeof liff !== 'undefined' && liff.isInClient()) {
+        liff.closeWindow();
+      }
     }
 
     function copyReceipt() {
@@ -727,6 +729,7 @@
       if (rawGroups.length === 1 && !rawGroups[0].note && fallbackNote) {
         rawGroups[0].note = fallbackNote;
       }
+
       const groups = rawGroups.map(d => ({
         customer: d.customer,
         phone: d['phone'],
@@ -757,7 +760,19 @@
           alert(result.message || '送出失敗');
           return;
         }
+
         const receiptText = buildReceiptText(date, selectedTime, location, phone, rawGroups, totalQty, totalAmt);
+        const chatMessage = receiptText + '\n\n訂單待確認，請稍候';
+
+        // 若是從 LINE 聊天室開啟，自動將明細傳送到聊天室給雙方確認
+        if (typeof liff !== 'undefined' && liff.isInClient()) {
+          try {
+            await liff.sendMessages([{ type: 'text', text: chatMessage }]);
+          } catch (liffErr) {
+            console.warn('LIFF sendMessages:', liffErr);
+          }
+        }
+
         openReceiptModal(receiptText);
         cart = [];
         renderMenu();
@@ -770,7 +785,7 @@
       }
     }
 
-    window.onload = function () {
+    window.onload = async function () {
       const today = new Date();
       const yyyy = today.getFullYear();
       const mm = String(today.getMonth() + 1).padStart(2, '0');
@@ -782,6 +797,14 @@
       document.getElementById('orderDate').addEventListener('change', function () {
         if (this.value) fetchInitData(this.value);
       });
+
+      try {
+        if (typeof liff !== 'undefined') {
+          await liff.init({ liffId: LIFF_ID });
+        }
+      } catch (e) {
+        console.warn('LIFF init:', e);
+      }
 
       fetchInitData(todayStr);
     };

@@ -312,7 +312,7 @@
 
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwErPslJbShYzwWR9eBe0D3bvAxznouLzNsAKqfqjJzJYCMlwc_g3yvp0Id7odVZ7GD/exec';
-    const urlParams = new URLSearchParams([invalid URL]);
+    const urlParams = new URLSearchParams(window['location']['search']);
     const ACCESS_KEY = urlParams.get('key') || 'saocao888';
 
     let initData = {
@@ -361,7 +361,7 @@
           if (!mSel.value) mSel.value = '00';
           selectedTime = `${hh}:${mm}`;
           document.querySelectorAll('.time-btn').forEach(b => {
-            b.classList.toggle('active', b.dataset.time === selectedTime);
+            b.classList.toggle('active', b.dataset['time'] === selectedTime);
           });
         }
       };
@@ -382,15 +382,15 @@
         mSel.value = parts[1];
       }
       document.querySelectorAll('.time-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.time === t);
+        b.classList.toggle('active', b.dataset['time'] === t);
       });
     }
 
     function getEffectivePrice(item, type) {
-      const origPrice = Number(item.price) || 0;
+      const origPrice = Number(item['price']) || 0;
       if (type === 'main' && !initData.isSunday && initData.todaySpecial) {
         const sp = initData.todaySpecial.trim();
-        const nm = ([invalid URL] || '').trim();
+        const nm = (item['name'] || '').trim();
         if (sp && nm && (nm === sp || nm.includes(sp) || sp.includes(nm))) {
           return { price: 90, origPrice, isSpecial: true };
         }
@@ -431,7 +431,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'time-btn';
-        btn.dataset.time = t24;
+        btn.dataset['time'] = t24;
         btn.textContent = t24;
         btn.onclick = () => set24hTime(t24);
         timeGrid.appendChild(btn);
@@ -485,7 +485,7 @@
       list.slice(0, 24).forEach(item => {
         const { price, origPrice, isSpecial } = getEffectivePrice(item, currentTab);
         const qtyInDept = cart
-          .filter(c => c.dept === curDept && c.type === currentTab && [invalid URL] === [invalid URL])
+          .filter(c => c.dept === curDept && c.type === currentTab && c['name'] === item['name'])
           .reduce((sum, c) => sum + c.qty, 0);
 
         const div = document.createElement('div');
@@ -498,7 +498,7 @@
 
         div.innerHTML = `
           ${qtyInDept > 0 ? `<span class="qty-badge">${qtyInDept}</span>` : ''}
-          <div class="menu-item-name">${[invalid URL]}</div>
+          <div class="menu-item-name">${item['name']}</div>
           <div class="menu-item-price">${priceHtml}</div>
         `;
         grid.appendChild(div);
@@ -508,13 +508,13 @@
     function openModal(item, type) {
       const { price, origPrice, isSpecial } = getEffectivePrice(item, type);
       modalItem = { ...item, type, effectivePrice: price, origPrice, isSpecial };
-      document.getElementById('modalTitle').textContent = [invalid URL];
+      document.getElementById('modalTitle').textContent = item['name'];
       const priceEl = document.getElementById('modalPrice');
       priceEl.innerHTML = isSpecial
         ? `<span class="special-discount">$${price}</span><span class="orig-price">$${origPrice}</span>（特餐優惠）`
         : `$${price}`;
 
-      document.getElementById('riceSection').style.display = (type === 'main') ? 'block' : 'none';
+      document.getElementById('riceSection')['style'].display = (type === 'main') ? 'block' : 'none';
       selectedRice = '正常';
       document.querySelectorAll('.rice-btn').forEach((b, idx) => b.classList.toggle('active', idx === 0));
       document.getElementById('modalQty').value = 1;
@@ -545,17 +545,17 @@
       const rice = modalItem.type === 'main' ? selectedRice : '';
 
       const existing = cart.find(c =>
-        c.dept === dept && c.type === modalItem.type && [invalid URL] === [invalid URL] && c.rice === rice
+        c.dept === dept && c.type === modalItem.type && c['name'] === modalItem['name'] && c.rice === rice
       );
       if (existing) {
         existing.qty += qty;
-        if (phone) [invalid URL] = phone;
+        if (phone) existing['phone'] = phone;
         if (note) existing.note = note;
       } else {
         cart.push({
           dept, phone, note,
           type: modalItem.type,
-          name: [invalid URL],
+          name: modalItem['name'],
           rice,
           qty,
           unitPrice: modalItem.effectivePrice
@@ -584,12 +584,12 @@
       const card = document.getElementById('cartCard');
       const listEl = document.getElementById('cartList');
       if (cart.length === 0) {
-        [invalid URL].display = 'none';
+        card['style'].display = 'none';
         document.getElementById('totalQty').textContent = '0';
         document.getElementById('totalAmt').textContent = '0';
         return;
       }
-      card.style.display = 'block';
+      card['style'].display = 'block';
       listEl.innerHTML = '';
 
       let totalQty = 0, totalAmt = 0;
@@ -611,7 +611,7 @@
           const line = document.createElement('div');
           line.className = 'cart-line';
           line.innerHTML = `
-            <span>${[invalid URL]}${riceLabel} × ${it.qty}</span>
+            <span>${it['name']}${riceLabel} × ${it.qty}</span>
             <span>$${it.qty * it.unitPrice}<button type="button" class="cart-del" onclick="removeCartItem(${it.idx})">刪除</button></span>
           `;
           box.appendChild(line);
@@ -640,18 +640,18 @@
         if (!deptMap[item.dept]) {
           deptMap[item.dept] = {
             customer: item.dept === '未填部門' ? '' : item.dept,
-            phone: [invalid URL] || '',
+            phone: item['phone'] || '',
             note: item.note || '',
             itemList: []
           };
         }
         const riceStr = item.rice && item.rice !== '正常' ? `(${item.rice})` : '';
-        deptMap[item.dept].itemList.push(`${[invalid URL]}${riceStr} x ${item.qty}`);
+        deptMap[item.dept].itemList.push(`${item['name']}${riceStr} x ${item.qty}`);
       });
 
       const groups = Object.values(deptMap).map(d => ({
         customer: d.customer,
-        phone: [invalid URL],
+        phone: d['phone'],
         note: d.note,
         itemsText: d.itemList.join('、')
       }));

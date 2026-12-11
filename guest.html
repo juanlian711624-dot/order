@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>挲草小廚x特色便當</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding: 12px 12px 110px;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: #f5f6f8; color: #222; line-height: 1.45;
+    }
+    .header {
+      background: linear-gradient(135deg, #2e7d32, #43a047);
+      color: #fff; padding: 14px 16px; border-radius: 14px;
+      margin-bottom: 12px; box-shadow: 0 3px 10px rgba(46,125,50,0.2);
+      text-align: center;
+    }
+    .header h1 { margin: 0; font-size: 20px; letter-spacing: 0.5px; }
+    .card {
+      background: #fff; border-radius: 14px; padding: 14px;
+      margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .section-title {
+      font-size: 15px; font-weight: 700; color: #1b5e20;
+      margin: 0 0 10px; display: flex; align-items: center; gap: 6px;
+    }
+    .field { margin-bottom: 12px; }
+    .field:last-child { margin-bottom: 0; }
+    .label {
+      display: block; font-size: 13px; font-weight: 700;
+      color: #444; margin-bottom: 6px;
+    }
+    .req { color: #d32f2f; }
+
+    .menu-banner {
+      background: #fffde7; border: 1px solid #ffe082;
+      border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 13px;
+    }
+    .menu-line { margin: 3px 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .menu-tag { font-weight: 700; color: #e65100; }
+    .ref-badge {
+      display: inline-block; padding: 1px 7px;
+      border: 1px solid #bdbdbd; border-radius: 6px;
+      background: #ffffff; color: #616161; font-size: 11px; font-weight: 600; line-height: 1.4;
+    }
+
+    input[type="text"], input[type="tel"], input[type="date"], select, textarea {
+      width: 100%; padding: 10px 12px; font-size: 15px;
+      border: 1.5px solid #dcdcdc; border-radius: 10px;
+      background: #fafafa; outline: none; font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #2e7d32; background: #fff; }
+
+    .loc-row { display: flex; gap: 8px; align-items: stretch; }
+    .loc-row input { flex: 1; min-width: 0; }
+    .pickup-btn {
+      flex-shrink: 0; padding: 0 14px;
+      border: 1.5px solid #2e7d32; background: #f1f8e9; color: #2e7d32;
+      border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer;
+      white-space: nowrap; transition: all 0.15s;
+    }
+    .pickup-btn.active { background: #2e7d32; color: #fff; }
+
+    .time-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 8px; margin-bottom: 8px;
+    }
+    .time-btn {
+      padding: 9px 4px; font-size: 14px; font-weight: 600;
+      border: 1.5px solid #d0d7de; border-radius: 9px;
+      background: #fff; color: #333; cursor: pointer;
+      text-align: center; transition: all 0.15s;
+    }
+    .time-btn.active { background: #2e7d32; color: #fff; border-color: #2e7d32; }
+    .custom-time-24 {
+      display: flex; align-items: center; gap: 6px;
+      background: #f8f9fa; padding: 8px 10px; border-radius: 10px;
+      border: 1px solid #e0e0e0;
+    }
+    .custom-time-24 span { font-size: 13px; color: #555; font-weight: 600; white-space: nowrap; }
+    .custom-time-24 select { flex: 1; padding: 7px 8px; font-size: 15px; text-align: center; }
+
+    .next-dept-btn {
+      width: 100%; margin-bottom: 12px; padding: 10px;
+      border: 1.5px dashed #ef6c00; background: #fff3e0;
+      color: #e65100; font-size: 14px; font-weight: 700;
+      border-radius: 10px; cursor: pointer;
+    }
+    .next-dept-btn:active { background: #ffe0b2; }
+
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .tab-btn {
+      padding: 10px; font-size: 15px; font-weight: 700;
+      border: 1.5px solid #d0d7de; border-radius: 10px;
+      background: #fff; color: #555; cursor: pointer;
+    }
+    .tab-btn.active { background: #2e7d32; color: #fff; border-color: #2e7d32; }
+
+    .menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .menu-item {
+      border: 1.5px solid #e0e0e0; border-radius: 10px;
+      padding: 10px 6px; text-align: center; background: #fff;
+      cursor: pointer; position: relative; min-height: 70px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+    }
+    .menu-item.selected { border-color: #2e7d32; background: #e8f5e9; }
+    .menu-item-name { font-size: 13.5px; font-weight: 700; color: #222; word-break: break-all; margin-bottom: 4px; }
+    .menu-item-price { font-size: 13px; color: #555; font-weight: 600; }
+    .special-discount { color: #d32f2f; font-weight: 800; }
+    .orig-price {
+      text-decoration: line-through;
+      color: #9e9e9e;
+      font-size: 11.5px;
+      font-weight: 500;
+      margin-left: 3px;
+    }
+    .qty-badge {
+      position: absolute; top: -6px; right: -6px;
+      background: #d32f2f; color: #fff; font-size: 11px; font-weight: 700;
+      min-width: 20px; height: 20px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center; padding: 0 5px;
+    }
+
+    .cart-dept-group {
+      border: 1px solid #e0e0e0; border-radius: 10px;
+      padding: 10px; margin-bottom: 8px; background: #fafafa;
+    }
+    .cart-dept-header {
+      font-size: 13.5px; font-weight: 700; color: #1b5e20;
+      margin-bottom: 6px; display: flex; justify-content: space-between;
+    }
+    .cart-line {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 13.5px; padding: 4px 0; border-top: 1px dashed #e5e5e5;
+    }
+    .cart-del {
+      border: none; background: #ffebee; color: #c62828;
+      border-radius: 6px; padding: 3px 8px; font-size: 12px; cursor: pointer; margin-left: 8px;
+    }
+
+    .bottom-bar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: #fff; border-top: 1px solid #e0e0e0;
+      padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.08); z-index: 90;
+    }
+    .total-info { font-size: 14px; }
+    .total-num { font-size: 18px; font-weight: 800; color: #d32f2f; }
+    .submit-btn {
+      background: #2e7d32; color: #fff; border: none;
+      padding: 12px 22px; font-size: 16px; font-weight: 700;
+      border-radius: 12px; cursor: pointer;
+    }
+    .submit-btn:disabled { background: #9e9e9e; }
+
+    .modal-mask {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      display: none; align-items: center; justify-content: center;
+      padding: 16px; z-index: 100;
+    }
+    .modal-mask.show { display: flex; }
+    .modal {
+      background: #fff; border-radius: 16px; width: 100%; max-width: 360px;
+      padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      max-height: 85vh; overflow-y: auto;
+    }
+    .modal h3 { margin: 0 0 6px; font-size: 18px; }
+    .modal-price { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: #555; }
+    .rice-opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+    .rice-btn {
+      padding: 8px 4px; border: 1.5px solid #ddd; border-radius: 8px;
+      background: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .rice-btn.active { border-color: #2e7d32; background: #e8f5e9; color: #1b5e20; }
+    .qty-row { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .qty-btn {
+      width: 44px; height: 42px; font-size: 20px; font-weight: 700;
+      border: 1.5px solid #ccc; border-radius: 10px; background: #f5f5f5; cursor: pointer;
+    }
+    .qty-input {
+      width: 100%; min-width: 0; text-align: center; font-size: 18px; font-weight: 700;
+      padding: 8px; border: 1.5px solid #ccc; border-radius: 10px;
+    }
+    .quick-qty { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
+    .quick-qty button {
+      padding: 7px; border: 1px solid #c8e6c9; background: #f1f8e9;
+      color: #2e7d32; border-radius: 8px; font-weight: 700; cursor: pointer;
+    }
+    .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn-cancel {
+      padding: 11px; border: 1px solid #ccc; background: #fff;
+      border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;
+    }
+    .btn-confirm {
+      padding: 11px; border: none; background: #2e7d32; color: #fff;
+      border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+
+    /* 訂單確認明細彈窗 */
+    .receipt-box {
+      background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 10px;
+      padding: 12px; font-size: 14px; line-height: 1.6;
+      white-space: pre-wrap; margin: 10px 0 14px; color: #222;
+    }
+    .pending-note {
+      text-align: center; font-size: 15px; font-weight: 800;
+      color: #e65100; background: #fff3e0; padding: 8px;
+      border-radius: 8px; margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>🍱 挲草小廚x特色便當</h1>
+  </div>
+
+  <div class="card">
+    <div class="field">
+      <label class="label">📅 餐點預訂日期</label>
+      <input type="date" id="orderDate" />
+      <div class="menu-banner" id="menuBanner">
+        <div class="menu-line"><span class="menu-tag">今日特餐：</span><span id="specialText">載入中...</span></div>
+        <div class="menu-line">
+          <span class="menu-tag">當日配菜：</span>
+          <span id="sidesText">載入中...</span>
+          <span class="ref-badge">僅供參考</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="label">⏰ 取餐時間（必填）<span class="req">*</span></label>
+      <div class="time-grid" id="timeGrid"></div>
+      <div class="custom-time-24">
+        <span>自訂：</span>
+        <select id="timeHour"></select>
+        <span>時</span>
+        <select id="timeMin"></select>
+        <span>分</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="label">📍 公司行號/地址（必填）<span class="req">*</span></label>
+      <div class="loc-row">
+        <input type="text" id="locationInput" placeholder="請輸入公司行號或送達地址" oninput="syncPickupBtn()" />
+        <button type="button" class="pickup-btn" id="pickupBtn" onclick="togglePickup()">🏪 自取</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="label">📞 聯絡電話（必填）<span class="req">*</span></label>
+      <input type="tel" id="phoneInput" placeholder="請輸入聯絡電話" />
+    </div>
+  </div>
+
+  <div class="card">
+    <button type="button" class="next-dept-btn" onclick="switchNextDept()">🔄 換下一部門或分袋裝(上方填寫資料會保留)</button>
+
+    <div class="field">
+      <label class="label">👤 客戶名稱 / 部門單位（選填）</label>
+      <input type="text" id="customerName" placeholder="例如：王小明 / 會計部 / 第一袋" />
+    </div>
+
+    <div class="field">
+      <label class="label">🗒️ 備註（選填）</label>
+      <input type="text" id="noteInput" placeholder="例如：餐具數量、不要辣..." />
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">📝 訂購餐點</div>
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabMain" onclick="switchTab('main')">🍱 便當主餐</button>
+      <button type="button" class="tab-btn" id="tabSide" onclick="switchTab('side')">🥢 單點品項</button>
+    </div>
+    <div class="menu-grid" id="menuGrid"></div>
+  </div>
+
+  <div class="card" id="cartCard" style="display:none;">
+    <div class="section-title">🛒 已選餐點明細</div>
+    <div id="cartList"></div>
+  </div>
+
+  <div class="bottom-bar">
+    <div class="total-info">
+      總計 <strong id="totalQty">0</strong> 份 ／ <span class="total-num">$<span id="totalAmt">0</span></span>
+    </div>
+    <button type="button" class="submit-btn" id="submitBtn" onclick="submitAllOrders()">確認送出訂單</button>
+  </div>
+
+  <!-- 點餐規格彈窗 -->
+  <div class="modal-mask" id="itemModal">
+    <div class="modal">
+      <h3 id="modalTitle">品項名稱</h3>
+      <div class="modal-price" id="modalPrice">$100</div>
+
+      <div id="riceSection">
+        <div class="label">飯量選擇</div>
+        <div class="rice-opts">
+          <button type="button" class="rice-btn active" onclick="selectRice(this, '正常')">正常</button>
+          <button type="button" class="rice-btn" onclick="selectRice(this, '飯多')">飯多</button>
+          <button type="button" class="rice-btn" onclick="selectRice(this, '飯少')">飯少</button>
+          <button type="button" class="rice-btn" onclick="selectRice(this, '不飯')">不飯</button>
+        </div>
+      </div>
+
+      <div class="label">數量</div>
+      <div class="qty-row">
+        <button type="button" class="qty-btn" onclick="adjQty(-1)">－</button>
+        <input type="number" class="qty-input" id="modalQty" value="1" min="1" />
+        <button type="button" class="qty-btn" onclick="adjQty(1)">＋</button>
+      </div>
+      <div class="quick-qty">
+        <button type="button" onclick="adjQty(5)">+5</button>
+        <button type="button" onclick="adjQty(10)">+10</button>
+        <button type="button" onclick="adjQty(20)">+20</button>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
+        <button type="button" class="btn-confirm" onclick="confirmAddItem()">加入明細</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 客人訂單確認單彈窗 -->
+  <div class="modal-mask" id="receiptModal">
+    <div class="modal">
+      <h3 style="color:#1b5e20;">✅ 訂單已送出</h3>
+      <div class="receipt-box" id="receiptContent"></div>
+      <div class="pending-note">訂單待確認，請稍候</div>
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" id="copyBtn" onclick="copyReceipt()">📋 複製內容</button>
+        <button type="button" class="btn-confirm" onclick="closeReceiptModal()">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwErPslJbShYzwWR9eBe0D3bvAxznouLzNsAKqfqjJzJYCMlwc_g3yvp0Id7odVZ7GD/exec';
+    const urlParams = new URLSearchParams(window['location']['search']);
+    const ACCESS_KEY = urlParams.get('key') || 'saocao888';
+
+    let initData = {
+      times: [], mainItems: [], sideItems: [],
+      todaySpecial: '', todaySides: '', isSunday: false
+    };
+    let currentTab = 'main';
+    let selectedTime = '';
+    let cart = [];
+    let modalItem = null;
+    let selectedRice = '正常';
+    let lastReceiptText = '';
+
+    function togglePickup() {
+      const inp = document.getElementById('locationInput');
+      const btn = document.getElementById('pickupBtn');
+      if (inp.value.trim() === '自取') {
+        inp.value = '';
+        btn.classList.remove('active');
+      } else {
+        inp.value = '自取';
+        btn.classList.add('active');
+      }
+    }
+
+    function syncPickupBtn() {
+      const inp = document.getElementById('locationInput');
+      const btn = document.getElementById('pickupBtn');
+      btn.classList.toggle('active', inp.value.trim() === '自取');
+    }
+
+    function to24h(raw) {
+      if (!raw) return '';
+      const s = String(raw).trim();
+      const ampm = s.match(/^(上午|下午|AM|PM)?\s*(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);
+      if (ampm) {
+        let h = parseInt(ampm[2], 10);
+        const m = ampm[3];
+        const tag = (ampm[1] || ampm[4] || '').toUpperCase();
+        if ((tag === '下午' || tag === 'PM') && h < 12) h += 12;
+        if ((tag === '上午' || tag === 'AM') && h === 12) h = 0;
+        return String(h).padStart(2, '0') + ':' + m;
+      }
+      return s;
+    }
+
+    function initTimeSelectors() {
+      const hSel = document.getElementById('timeHour');
+      const mSel = document.getElementById('timeMin');
+      hSel.innerHTML = '<option value="">--</option>';
+      for (let h = 0; h < 24; h++) {
+        const hh = String(h).padStart(2, '0');
+        hSel.innerHTML += `<option value="${hh}">${hh}</option>`;
+      }
+      mSel.innerHTML = '<option value="">--</option>';
+      for (let m = 0; m < 60; m += 5) {
+        const mm = String(m).padStart(2, '0');
+        mSel.innerHTML += `<option value="${mm}">${mm}</option>`;
+      }
+      const onSelectChange = () => {
+        const hh = hSel.value;
+        const mm = mSel.value || '00';
+        if (hh) {
+          if (!mSel.value) mSel.value = '00';
+          selectedTime = `${hh}:${mm}`;
+          document.querySelectorAll('.time-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset['time'] === selectedTime);
+          });
+        }
+      };
+      hSel.addEventListener('change', onSelectChange);
+      mSel.addEventListener('change', onSelectChange);
+    }
+
+    function set24hTime(timeStr) {
+      const t = to24h(timeStr);
+      selectedTime = t;
+      const parts = t.split(':');
+      if (parts.length === 2) {
+        document.getElementById('timeHour').value = parts[0];
+        const mSel = document.getElementById('timeMin');
+        if (![...mSel.options].some(o => o.value === parts[1])) {
+          mSel.innerHTML += `<option value="${parts[1]}">${parts[1]}</option>`;
+        }
+        mSel.value = parts[1];
+      }
+      document.querySelectorAll('.time-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset['time'] === t);
+      });
+    }
+
+    function getEffectivePrice(item, type) {
+      const origPrice = Number(item['price']) || 0;
+      if (type === 'main' && !initData.isSunday && initData.todaySpecial) {
+        const sp = initData.todaySpecial.trim();
+        const nm = (item['name'] || '').trim();
+        if (sp && nm && (nm === sp || nm.includes(sp) || sp.includes(nm))) {
+          return { price: 90, origPrice, isSpecial: true };
+        }
+      }
+      return { price: origPrice, origPrice, isSpecial: false };
+    }
+
+    function applyInitData(data) {
+      if (!data) return;
+      if (data.ok === false) {
+        alert(data.message || '讀取資料失敗');
+        return;
+      }
+      const opts = data.options || data;
+      const menu = data.menuInfo || data;
+
+      initData = {
+        times: opts.times || [],
+        mainItems: opts.items || opts.mainItems || [],
+        sideItems: opts.singleItems || opts.sideItems || [],
+        todaySpecial: menu.special || menu.todaySpecial || '',
+        todaySides: menu.sides || menu.todaySides || '',
+        isSunday: !!menu.isSunday
+      };
+
+      document.getElementById('specialText').textContent =
+        initData.isSunday ? '週日公休' : (initData.todaySpecial || '無設定');
+      document.getElementById('sidesText').textContent =
+        initData.isSunday ? '週日公休' : (initData.todaySides || '無設定');
+
+      const timeGrid = document.getElementById('timeGrid');
+      timeGrid.innerHTML = '';
+      initData.times.forEach(t => {
+        const t24 = to24h(t);
+        if (!t24) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'time-btn';
+        btn.dataset['time'] = t24;
+        btn.textContent = t24;
+        btn.onclick = () => set24hTime(t24);
+        timeGrid.appendChild(btn);
+      });
+
+      renderMenu();
+    }
+
+    async function fetchInitData(dateStr) {
+      try {
+        const url = `${GAS_API_URL}?action=init&key=${encodeURIComponent(ACCESS_KEY)}&date=${encodeURIComponent(dateStr)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        applyInitData(data);
+      } catch (err) {
+        alert('初始化失敗：' + err.message);
+      }
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById('tabMain').classList.toggle('active', tab === 'main');
+      document.getElementById('tabSide').classList.toggle('active', tab === 'side');
+      renderMenu();
+    }
+
+    function renderMenu() {
+      const grid = document.getElementById('menuGrid');
+      grid.innerHTML = '';
+      const list = (currentTab === 'main' ? initData.mainItems : initData.sideItems) || [];
+      const curDept = document.getElementById('customerName').value.trim() || '未填部門';
+
+      list.slice(0, 24).forEach(item => {
+        const { price, origPrice, isSpecial } = getEffectivePrice(item, currentTab);
+        const qtyInDept = cart
+          .filter(c => c.dept === curDept && c.type === currentTab && c['name'] === item['name'])
+          .reduce((sum, c) => sum + c.qty, 0);
+
+        const div = document.createElement('div');
+        div.className = 'menu-item' + (qtyInDept > 0 ? ' selected' : '');
+        div.onclick = () => openModal(item, currentTab);
+
+        const priceHtml = isSpecial
+          ? `<span class="special-discount">$${price}</span><span class="orig-price">$${origPrice}</span>`
+          : `$${price}`;
+
+        div.innerHTML = `
+          ${qtyInDept > 0 ? `<span class="qty-badge">${qtyInDept}</span>` : ''}
+          <div class="menu-item-name">${item['name']}</div>
+          <div class="menu-item-price">${priceHtml}</div>
+        `;
+        grid.appendChild(div);
+      });
+    }
+
+    function openModal(item, type) {
+      const { price, origPrice, isSpecial } = getEffectivePrice(item, type);
+      modalItem = { ...item, type, effectivePrice: price, origPrice, isSpecial };
+      document.getElementById('modalTitle').textContent = item['name'];
+      const priceEl = document.getElementById('modalPrice');
+      priceEl.innerHTML = isSpecial
+        ? `<span class="special-discount">$${price}</span><span class="orig-price">$${origPrice}</span>（特餐優惠）`
+        : `$${price}`;
+
+      document.getElementById('riceSection')['style'].display = (type === 'main') ? 'block' : 'none';
+      selectedRice = '正常';
+      document.querySelectorAll('.rice-btn').forEach((b, idx) => b.classList.toggle('active', idx === 0));
+      document.getElementById('modalQty').value = 1;
+      document.getElementById('itemModal').classList.add('show');
+    }
+
+    function closeModal() {
+      document.getElementById('itemModal').classList.remove('show');
+    }
+
+    function selectRice(btn, val) {
+      selectedRice = val;
+      document.querySelectorAll('.rice-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function adjQty(delta) {
+      const el = document.getElementById('modalQty');
+      const v = Math.max(1, (parseInt(el.value, 10) || 1) + delta);
+      el.value = v;
+    }
+
+    function confirmAddItem() {
+      const qty = Math.max(1, parseInt(document.getElementById('modalQty').value, 10) || 1);
+      const dept = document.getElementById('customerName').value.trim() || '未填部門';
+      const note = document.getElementById('noteInput').value.trim();
+      const rice = modalItem.type === 'main' ? selectedRice : '';
+
+      const existing = cart.find(c =>
+        c.dept === dept && c.type === modalItem.type && c['name'] === modalItem['name'] && c.rice === rice
+      );
+      if (existing) {
+        existing.qty += qty;
+        if (note) existing.note = note;
+      } else {
+        cart.push({
+          dept, note,
+          type: modalItem.type,
+          name: modalItem['name'],
+          rice,
+          qty,
+          unitPrice: modalItem.effectivePrice
+        });
+      }
+      closeModal();
+      renderMenu();
+      renderCart();
+    }
+
+    function switchNextDept() {
+      document.getElementById('customerName').value = '';
+      document.getElementById('noteInput').value = '';
+      document.getElementById('customerName').focus();
+      renderMenu();
+    }
+
+    function removeCartItem(index) {
+      cart.splice(index, 1);
+      renderMenu();
+      renderCart();
+    }
+
+    function renderCart() {
+      const card = document.getElementById('cartCard');
+      const listEl = document.getElementById('cartList');
+      if (cart.length === 0) {
+        card['style'].display = 'none';
+        document.getElementById('totalQty').textContent = '0';
+        document.getElementById('totalAmt').textContent = '0';
+        return;
+      }
+      card['style'].display = 'block';
+      listEl.innerHTML = '';
+
+      let totalQty = 0, totalAmt = 0;
+      const groups = {};
+      cart.forEach((item, idx) => {
+        totalQty += item.qty;
+        totalAmt += item.qty * item.unitPrice;
+        if (!groups[item.dept]) groups[item.dept] = [];
+        groups[item.dept].push({ ...item, idx });
+      });
+
+      Object.keys(groups).forEach(dept => {
+        const box = document.createElement('div');
+        box.className = 'cart-dept-group';
+        const deptSum = groups[dept].reduce((s, i) => s + i.qty * i.unitPrice, 0);
+        box.innerHTML = `<div class="cart-dept-header"><span>👤 ${dept}</span><span>小計 $${deptSum}</span></div>`;
+        groups[dept].forEach(it => {
+          const riceLabel = it.rice && it.rice !== '正常' ? `(${it.rice})` : '';
+          const line = document.createElement('div');
+          line.className = 'cart-line';
+          line.innerHTML = `
+            <span>${it['name']}${riceLabel} × ${it.qty}</span>
+            <span>$${it.qty * it.unitPrice}<button type="button" class="cart-del" onclick="removeCartItem(${it.idx})">刪除</button></span>
+          `;
+          box.appendChild(line);
+        });
+        listEl.appendChild(box);
+      });
+
+      document.getElementById('totalQty').textContent = totalQty;
+      document.getElementById('totalAmt').textContent = totalAmt;
+    }
+
+    function buildReceiptText(date, time, location, phone, groups, totalQty, totalAmt) {
+      const blocks = groups.map(g => {
+        const lines = [];
+        lines.push(`預定時間：${time}`);
+        lines.push(`地點：${location}`);
+        if (g.customer) lines.push(`客戶/部門：${g.customer}`);
+        lines.push(`電話：${phone}`);
+        lines.push('品項：');
+        g.itemsList.forEach(txt => lines.push(`• ${txt}`));
+        if (g.note) lines.push(`備註：${g.note}`);
+        return lines.join('\n');
+      });
+
+      return (
+        `🆕 新增訂單通知：\n\n` +
+        `📅 日期：${date}\n\n` +
+        blocks.join('\n──────────\n') +
+        `\n━━━━━━━━━━\n` +
+        `📊 合計：${totalQty} 份 / $${totalAmt}`
+      );
+    }
+
+    function openReceiptModal(text) {
+      lastReceiptText = text + '\n\n訂單待確認，請稍候';
+      document.getElementById('receiptContent').textContent = text;
+      document.getElementById('copyBtn').textContent = '📋 複製內容';
+      document.getElementById('receiptModal').classList.add('show');
+    }
+
+    function closeReceiptModal() {
+      document.getElementById('receiptModal').classList.remove('show');
+    }
+
+    function copyReceipt() {
+      if (navigator.clipboard && lastReceiptText) {
+        navigator.clipboard.writeText(lastReceiptText).then(() => {
+          document.getElementById('copyBtn').textContent = '✅ 已複製';
+        });
+      }
+    }
+
+    async function submitAllOrders() {
+      const date = document.getElementById('orderDate').value;
+      const location = document.getElementById('locationInput').value.trim();
+      const phone = document.getElementById('phoneInput').value.trim();
+
+      if (!date) return alert('請選擇餐點預訂日期！');
+      if (!selectedTime) return alert('請選擇取餐時間！');
+      if (!location) return alert('請填寫公司行號/地址（或點選自取）！');
+      if (!phone) return alert('請填寫聯絡電話！');
+      if (cart.length === 0) return alert('請先點選訂購餐點！');
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.textContent = '送出中...';
+
+      const deptMap = {};
+      cart.forEach(item => {
+        if (!deptMap[item.dept]) {
+          deptMap[item.dept] = {
+            customer: item.dept === '未填部門' ? '' : item.dept,
+            phone: phone,
+            note: item.note || '',
+            itemsList: []
+          };
+        }
+        const riceStr = item.rice && item.rice !== '正常' ? `(${item.rice})` : '';
+        deptMap[item.dept].itemsList.push(`${item['name']}${riceStr} x ${item.qty}`);
+      });
+
+      const rawGroups = Object.values(deptMap);
+      const groups = rawGroups.map(d => ({
+        customer: d.customer,
+        phone: d['phone'],
+        note: d.note,
+        itemsText: d.itemsList.join('、')
+      }));
+
+      const totalQty = Number(document.getElementById('totalQty').textContent);
+      const totalAmt = Number(document.getElementById('totalAmt').textContent);
+
+      const payload = {
+        date: date,
+        time: selectedTime,
+        location: location,
+        groups: groups,
+        totalQty: totalQty,
+        totalAmt: totalAmt
+      };
+
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'submitWebOrder', key: ACCESS_KEY, payload })
+        });
+        const result = await res.json();
+        if (result && result.ok === false) {
+          alert(result.message || '送出失敗');
+          return;
+        }
+        const receiptText = buildReceiptText(date, selectedTime, location, phone, rawGroups, totalQty, totalAmt);
+        openReceiptModal(receiptText);
+        cart = [];
+        renderMenu();
+        renderCart();
+      } catch (err) {
+        alert('送出失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '確認送出訂單';
+      }
+    }
+
+    window.onload = function () {
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      const todayStr = `${yyyy}-${mm}-${dd}`;
+      document.getElementById('orderDate').value = todayStr;
+      initTimeSelectors();
+
+      document.getElementById('orderDate').addEventListener('change', function () {
+        if (this.value) fetchInitData(this.value);
+      });
+
+      fetchInitData(todayStr);
+    };
+  </script>
+</body>
+</html>

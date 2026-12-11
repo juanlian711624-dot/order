@@ -312,7 +312,7 @@
 
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwErPslJbShYzwWR9eBe0D3bvAxznouLzNsAKqfqjJzJYCMlwc_g3yvp0Id7odVZ7GD/exec';
-    const urlParams = new URLSearchParams(window.location.search);
+    const urlParams = new URLSearchParams([invalid URL]);
     const ACCESS_KEY = urlParams.get('key') || 'saocao888';
 
     let initData = {
@@ -390,7 +390,7 @@
       const origPrice = Number(item.price) || 0;
       if (type === 'main' && !initData.isSunday && initData.todaySpecial) {
         const sp = initData.todaySpecial.trim();
-        const nm = (item.name || '').trim();
+        const nm = ([invalid URL] || '').trim();
         if (sp && nm && (nm === sp || nm.includes(sp) || sp.includes(nm))) {
           return { price: 90, origPrice, isSpecial: true };
         }
@@ -485,7 +485,7 @@
       list.slice(0, 24).forEach(item => {
         const { price, origPrice, isSpecial } = getEffectivePrice(item, currentTab);
         const qtyInDept = cart
-          .filter(c => c.dept === curDept && c.type === currentTab && c.name === item.name)
+          .filter(c => c.dept === curDept && c.type === currentTab && [invalid URL] === [invalid URL])
           .reduce((sum, c) => sum + c.qty, 0);
 
         const div = document.createElement('div');
@@ -498,7 +498,7 @@
 
         div.innerHTML = `
           ${qtyInDept > 0 ? `<span class="qty-badge">${qtyInDept}</span>` : ''}
-          <div class="menu-item-name">${item.name}</div>
+          <div class="menu-item-name">${[invalid URL]}</div>
           <div class="menu-item-price">${priceHtml}</div>
         `;
         grid.appendChild(div);
@@ -508,7 +508,7 @@
     function openModal(item, type) {
       const { price, origPrice, isSpecial } = getEffectivePrice(item, type);
       modalItem = { ...item, type, effectivePrice: price, origPrice, isSpecial };
-      document.getElementById('modalTitle').textContent = item.name;
+      document.getElementById('modalTitle').textContent = [invalid URL];
       const priceEl = document.getElementById('modalPrice');
       priceEl.innerHTML = isSpecial
         ? `<span class="special-discount">$${price}</span><span class="orig-price">$${origPrice}</span>（特餐優惠）`
@@ -545,17 +545,17 @@
       const rice = modalItem.type === 'main' ? selectedRice : '';
 
       const existing = cart.find(c =>
-        c.dept === dept && c.type === modalItem.type && c.name === modalItem.name && c.rice === rice
+        c.dept === dept && c.type === modalItem.type && [invalid URL] === [invalid URL] && c.rice === rice
       );
       if (existing) {
         existing.qty += qty;
-        if (phone) existing.phone = phone;
+        if (phone) [invalid URL] = phone;
         if (note) existing.note = note;
       } else {
         cart.push({
           dept, phone, note,
           type: modalItem.type,
-          name: modalItem.name,
+          name: [invalid URL],
           rice,
           qty,
           unitPrice: modalItem.effectivePrice
@@ -584,7 +584,7 @@
       const card = document.getElementById('cartCard');
       const listEl = document.getElementById('cartList');
       if (cart.length === 0) {
-        card.style.display = 'none';
+        [invalid URL].display = 'none';
         document.getElementById('totalQty').textContent = '0';
         document.getElementById('totalAmt').textContent = '0';
         return;
@@ -611,7 +611,7 @@
           const line = document.createElement('div');
           line.className = 'cart-line';
           line.innerHTML = `
-            <span>${it.name}${riceLabel} × ${it.qty}</span>
+            <span>${[invalid URL]}${riceLabel} × ${it.qty}</span>
             <span>$${it.qty * it.unitPrice}<button type="button" class="cart-del" onclick="removeCartItem(${it.idx})">刪除</button></span>
           `;
           box.appendChild(line);
@@ -640,24 +640,27 @@
         if (!deptMap[item.dept]) {
           deptMap[item.dept] = {
             customer: item.dept === '未填部門' ? '' : item.dept,
-            phone: item.phone || '',
+            phone: [invalid URL] || '',
             note: item.note || '',
-            items: []
+            itemList: []
           };
         }
         const riceStr = item.rice && item.rice !== '正常' ? `(${item.rice})` : '';
-        deptMap[item.dept].items.push({
-          name: `${item.name}${riceStr}`,
-          qty: item.qty,
-          price: item.unitPrice
-        });
+        deptMap[item.dept].itemList.push(`${[invalid URL]}${riceStr} x ${item.qty}`);
       });
+
+      const groups = Object.values(deptMap).map(d => ({
+        customer: d.customer,
+        phone: [invalid URL],
+        note: d.note,
+        itemsText: d.itemList.join('、')
+      }));
 
       const payload = {
         date: date,
         time: selectedTime,
         location: location,
-        departments: Object.values(deptMap),
+        groups: groups,
         totalQty: Number(document.getElementById('totalQty').textContent),
         totalAmt: Number(document.getElementById('totalAmt').textContent)
       };
@@ -669,6 +672,10 @@
           body: JSON.stringify({ action: 'submitWebOrder', key: ACCESS_KEY, payload })
         });
         const result = await res.json();
+        if (result && result.ok === false) {
+          alert(result.message || '送出失敗');
+          return;
+        }
         alert(result && result.message ? result.message : '訂單已送出成功！');
         cart = [];
         renderMenu();

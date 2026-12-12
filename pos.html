@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>門市 POS 接單與出單系統</title>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --accent: #f59e0b;
+      --danger: #dc2626;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Microsoft JhengHei", sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    header {
+      background: var(--primary); color: #fff; padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 50; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    }
+    header h1 { margin: 0; font-size: 1.2rem; display: flex; align-items: center; gap: 8px; }
+    .status-badge {
+      font-size: 0.8rem; background: rgba(255,255,255,0.2); padding: 4px 10px;
+      border-radius: 999px; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+    .dot.offline { background: #f87171; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      border: none; border-radius: 8px; padding: 10px 14px; font-size: 0.95rem;
+      font-weight: bold; cursor: pointer; transition: 0.15s;
+    }
+    button:active { transform: scale(0.97); }
+    .btn-light { background: #fff; color: var(--primary); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: var(--danger); color: #fff; }
+
+    .toolbar {
+      max-width: 1100px; margin: 14px auto 0; padding: 0 14px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .tabs { display: flex; gap: 8px; }
+    .tab {
+      background: #e2e8f0; color: var(--text); padding: 8px 16px; border-radius: 8px; font-weight: bold;
+    }
+    .tab.active { background: var(--primary); color: #fff; }
+    .auto-print-box {
+      display: flex; align-items: center; gap: 8px; background: #fff;
+      padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.9rem;
+    }
+
+    .container { max-width: 1100px; margin: 14px auto; padding: 0 14px; }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px;
+    }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 16px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06); border-left: 6px solid var(--accent);
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .card.printed { border-left-color: #94a3b8; opacity: 0.85; }
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+    .customer { font-size: 1.15rem; font-weight: bold; }
+    .meta { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+    .tag {
+      font-size: 0.8rem; padding: 4px 8px; border-radius: 6px; font-weight: bold;
+    }
+    .tag.pending { background: #fef3c7; color: #b45309; }
+    .tag.done { background: #e2e8f0; color: #475569; }
+    .items {
+      background: #f8fafc; padding: 10px; border-radius: 8px; margin: 8px 0;
+      font-size: 1.05rem; line-height: 1.5; white-space: pre-wrap; border: 1px solid #e2e8f0;
+    }
+    .note {
+      color: #b91c1c; background: #fef2f2; padding: 6px 10px; border-radius: 6px;
+      font-size: 0.9rem; margin-bottom: 10px; font-weight: bold;
+    }
+    .card-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .card-actions button { flex: 1; }
+
+    /* Modal 彈窗 */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      display: none; justify-content: center; align-items: center; z-index: 100; padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      background: #fff; border-radius: 14px; width: 100%; max-width: 480px;
+      padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;
+    }
+    .modal h2 { margin-top: 0; font-size: 1.2rem; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.9rem; font-weight: bold; margin-bottom: 4px; }
+    .form-group input, .form-group textarea, .form-group select {
+      width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem;
+    }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .empty { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 1.1rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1 id="shopTitleDisplay">🍱 門市 POS 接單系統</h1>
+    <div class="status-badge">
+      <span class="dot" id="connDot"></span>
+      <span id="connText">連線中...</span>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn-accent" onclick="openNewOrderModal()">＋ 現場點餐</button>
+    <button class="btn-light" onclick="fetchOrders(true)">🔄 立即更新</button>
+    <button class="btn-light" onclick="openSettingsModal()">⚙️ 設定</button>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="tabs">
+    <button class="tab active" id="tabPending" onclick="setFilter('pending')">待出單 (<span id="countPending">0</span>)</button>
+    <button class="tab" id="tabAll" onclick="setFilter('all')">今日全部 (<span id="countAll">0</span>)</button>
+  </div>
+  <label class="auto-print-box">
+    <input type="checkbox" id="autoPrintToggle" onchange="saveAutoPrintSetting()" />
+    <span>新訂單自動呼叫 RawBT 出單</span>
+  </label>
+</div>
+
+<div class="container">
+  <div id="orderList" class="grid"></div>
+</div>
+
+<!-- 現場點餐 Modal -->
+<div class="modal-backdrop" id="newOrderModal">
+  <div class="modal">
+    <h2>＋ 現場快速點餐</h2>
+    <div class="form-group">
+      <label>顧客名稱 / 桌號</label>
+      <input type="text" id="newCustomer" placeholder="例如：現場客人、外帶 1 號" value="現場客人" />
+    </div>
+    <div class="form-group">
+      <label>餐點品項（必填）</label>
+      <textarea id="newItems" rows="4" placeholder="例如：&#10;招牌排骨飯 x2&#10;雞腿飯 x1"></textarea>
+    </div>
+    <div class="form-group">
+      <label>備註</label>
+      <input type="text" id="newNote" placeholder="例如：少飯、不要酸菜、加辣" />
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" onclick="closeModal('newOrderModal')">取消</button>
+      <button class="btn-primary" onclick="submitNewOrder(true)">送出並立即出單</button>
+    </div>
+  </div>
+</div>
+
+<!-- 系統設定 Modal -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <h2>⚙️ POS 與出單機設定</h2>
+    <div class="form-group">
+      <label>店名標題（顯示於出單頂端）</label>
+      <input type="text" id="cfgShopName" />
+    </div>
+    <div class="form-group">
+      <label>Google Apps Script API 網址</label>
+      <input type="text" id="cfgApiUrl" />
+    </div>
+    <div class="form-group">
+      <label>連線金鑰 (API_SECRET_TOKEN)</label>
+      <input type="text" id="cfgToken" />
+    </div>
+    <div class="form-group">
+      <label>出單機紙張寬度</label>
+      <select id="cfgPaperWidth">
+        <option value="32">58mm 熱感應紙（每行 32 字元）</option>
+        <option value="48">80mm 熱感應紙（每行 48 字元）</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>自動更新頻率（秒）</label>
+      <input type="number" id="cfgInterval" min="5" max="120" />
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" onclick="testRawBT()">🖨️ 測試 RawBT 列印</button>
+      <button class="btn-outline" onclick="closeModal('settingsModal')">取消</button>
+      <button class="btn-primary" onclick="saveSettings()">儲存設定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 預設連線參數（已填入你提供的部署網址與金鑰）
+  const DEFAULT_CONFIG = {
+    shopName: '美味便當專賣店',
+    apiUrl: 'https://script.google.com/macros/s/AKfycbz9g5Q5I0Y4BKfnlZrWhYqjgIv22iy0HsuecF-wN3icEi0eZYZnykeZWEQRpxNRtZC-VQ/exec',
+    token: 'sociao25381458',
+    paperWidth: 32,
+    pollInterval: 10,
+    autoPrint: false
+  };
+
+  let config = loadConfig();
+  let allOrders = [];
+  let currentFilter = 'pending';
+  let pollTimer = null;
+  let autoPrintingIds = new Set();
+
+  function loadConfig() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('pos_config') || '{}');
+      return { ...DEFAULT_CONFIG, ...saved };
+    } catch {
+      return { ...DEFAULT_CONFIG };
+    }
+  }
+
+  function init() {
+    document.getElementById('shopTitleDisplay').textContent = '🍱 ' + config.shopName;
+    document.getElementById('autoPrintToggle').checked = !!config.autoPrint;
+    startPolling();
+    fetchOrders();
+  }
+
+  function startPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    const sec = Math.max(5, Number(config.pollInterval) || 10);
+    pollTimer = setInterval(() => fetchOrders(false), sec * 1000);
+  }
+
+  function setConnStatus(ok, msg) {
+    const dot = document.getElementById('connDot');
+    const text = document.getElementById('connText');
+    dot.className = ok ? 'dot' : 'dot offline';
+    text.textContent = msg;
+  }
+
+  async function fetchOrders(manual = false) {
+    if (manual) setConnStatus(true, '正在更新...');
+    try {
+      const url = `${config.apiUrl}?token=${encodeURIComponent(config.token)}&_t=${Date.now()}`;
+      const res = await fetch(url);
+      const data = await res.json();
+
+      if (!data.ok) {
+        setConnStatus(false, data.error || '讀取失敗');
+        return;
+      }
+
+      allOrders = data.orders || [];
+      setConnStatus(true, `已連線 (${data.updatedAt || '剛剛'})`);
+      renderOrders();
+
+      // 若開啟「新訂單自動出單」，自動處理第一筆尚未列印的訂單
+      if (config.autoPrint) {
+        const nextPending = allOrders.find(o => o.status !== '已出單' && !autoPrintingIds.has(o.rowId));
+        if (nextPending) {
+          autoPrintingIds.add(nextPending.rowId);
+          await printAndMarkOrder(nextPending.rowId, true);
+        }
+      }
+    } catch (err) {
+      setConnStatus(false, '網路或 API 連線錯誤');
+      console.error(err);
+    }
+  }
+
+  function setFilter(type) {
+    currentFilter = type;
+    document.getElementById('tabPending').classList.toggle('active', type === 'pending');
+    document.getElementById('tabAll').classList.toggle('active', type === 'all');
+    renderOrders();
+  }
+
+  function renderOrders() {
+    const pendingList = allOrders.filter(o => o.status !== '已出單');
+    document.getElementById('countPending').textContent = pendingList.length;
+    document.getElementById('countAll').textContent = allOrders.length;
+
+    const listToShow = currentFilter === 'pending' ? pendingList : allOrders;
+    const container = document.getElementById('orderList');
+
+    if (listToShow.length === 0) {
+      container.innerHTML = `<div class="empty">目前沒有${currentFilter === 'pending' ? '待出單的' : ''}訂單 🎉</div>`;
+      return;
+    }
+
+    container.innerHTML = listToShow.map(o => {
+      const isDone = o.status === '已出單';
+      return `
+        <div class="card ${isDone ? 'printed' : ''}">
+          <div>
+            <div class="card-header">
+              <div>
+                <div class="customer">${escapeHtml(o.customer || '未填寫顧客')}</div>
+                <div class="meta">#${o.rowId} ｜ ${escapeHtml(o.date)} ${escapeHtml(o.time)}</div>
+              </div>
+              <span class="tag ${isDone ? 'done' : 'pending'}">${isDone ? '已出單' : '待出單'}</span>
+            </div>
+            <div class="items">${escapeHtml(o.items)}</div>
+            ${o.note ? `<div class="note">備註：${escapeHtml(o.note)}</div>` : ''}
+          </div>
+          <div class="card-actions">
+            <button class="btn-primary" onclick="printAndMarkOrder(${o.rowId}, ${!isDone})">
+              🖨️ ${isDone ? '補印單據' : '列印並標記已出單'}
+            </button>
+            ${!isDone ? `<button class="btn-outline" onclick="markOrderPrinted(${o.rowId})">僅標記已出單</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // 呼叫 RawBT 列印並同步更新試算表狀態
+  async function printAndMarkOrder(rowId, shouldMark) {
+    const order = allOrders.find(o => o.rowId === rowId);
+    if (!order) return;
+
+    sendToRawBT(formatReceiptText(order));
+
+    if (shouldMark) {
+      await markOrderPrinted(rowId);
+    }
+  }
+
+  // 透過 RawBT URL Scheme 發送純文字出單內容
+  function sendToRawBT(receiptText) {
+    const encoded = encodeURIComponent(receiptText);
+    window.location.href = `rawbt:${encoded}`;
+  }
+
+  function formatReceiptText(order) {
+    const width = Number(config.paperWidth) || 32;
+    const line = '-'.repeat(width);
+    const lines = [
+      config.shopName,
+      line,
+      `單號: #${order.rowId}`,
+      `時間: ${order.date} ${order.time}`,
+      `顧客: ${order.customer}`,
+      line,
+      '【餐點明細】',
+      order.items,
+      line
+    ];
+    if (order.note) {
+      lines.push(`★ 備註: ${order.note}`);
+      lines.push(line);
+    }
+    lines.push('\n\n\n'); // 預留裁紙空白行
+    return lines.join('\n');
+  }
+
+  async function markOrderPrinted(rowId) {
+    try {
+      const res = await fetch(config.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          token: config.token,
+          action: 'markPrinted',
+          rowId: rowId
+        })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        const target = allOrders.find(o => o.rowId === rowId);
+        if (target) target.status = '已出單';
+        renderOrders();
+      } else {
+        alert('更新狀態失敗：' + (data.error || '未知錯誤'));
+      }
+    } catch (err) {
+      alert('無法連線至伺服器更新狀態');
+      console.error(err);
+    }
+  }
+
+  // 現場點餐功能
+  function openNewOrderModal() {
+    document.getElementById('newCustomer').value = '現場客人';
+    document.getElementById('newItems').value = '';
+    document.getElementById('newNote').value = '';
+    document.getElementById('newOrderModal').classList.add('show');
+  }
+
+  async function submitNewOrder(autoPrint) {
+    const customer = document.getElementById('newCustomer').value.trim() || '現場客人';
+    const items = document.getElementById('newItems').value.trim();
+    const note = document.getElementById('newNote').value.trim();
+
+    if (!items) {
+      alert('請輸入餐點品項！');
+      return;
+    }
+
+    closeModal('newOrderModal');
+    setConnStatus(true, '正在送出訂單...');
+
+    try {
+      const res = await fetch(config.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          token: config.token,
+          action: 'createOrder',
+          customer: customer,
+          items: items,
+          note: note,
+          printed: autoPrint
+        })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        if (autoPrint) {
+          sendToRawBT(formatReceiptText({
+            rowId: data.rowId,
+            date: data.date,
+            time: data.time,
+            customer: customer,
+            items: items,
+            note: note
+          }));
+        }
+        await fetchOrders(true);
+      } else {
+        alert('新增訂單失敗：' + (data.error || '未知錯誤'));
+      }
+    } catch (err) {
+      alert('送出訂單時發生網路錯誤');
+      console.error(err);
+    }
+  }
+
+  // 設定視窗功能
+  function openSettingsModal() {
+    document.getElementById('cfgShopName').value = config.shopName;
+    document.getElementById('cfgApiUrl').value = config.apiUrl;
+    document.getElementById('cfgToken').value = config.token;
+    document.getElementById('cfgPaperWidth').value = String(config.paperWidth);
+    document.getElementById('cfgInterval').value = config.pollInterval;
+    document.getElementById('settingsModal').classList.add('show');
+  }
+
+  function saveSettings() {
+    config.shopName = document.getElementById('cfgShopName').value.trim() || DEFAULT_CONFIG.shopName;
+    config.apiUrl = document.getElementById('cfgApiUrl').value.trim();
+    config.token = document.getElementById('cfgToken').value.trim();
+    config.paperWidth = Number(document.getElementById('cfgPaperWidth').value) || 32;
+    config.pollInterval = Math.max(5, Number(document.getElementById('cfgInterval').value) || 10);
+
+    localStorage.setItem('pos_config', JSON.stringify(config));
+    document.getElementById('shopTitleDisplay').textContent = '🍱 ' + config.shopName;
+    closeModal('settingsModal');
+    startPolling();
+    fetchOrders(true);
+  }
+
+  function saveAutoPrintSetting() {
+    config.autoPrint = document.getElementById('autoPrintToggle').checked;
+    localStorage.setItem('pos_config', JSON.stringify(config));
+  }
+
+  function testRawBT() {
+    const testOrder = {
+      rowId: 'TEST',
+      date: new Date().toLocaleDateString('zh-TW'),
+      time: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }),
+      customer: 'RawBT 出單機測試',
+      items: '測試招牌便當 x1\n測試紅茶 x1',
+      note: '若看到此單據代表出單機連線成功！'
+    };
+    sendToRawBT(formatReceiptText(testOrder));
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('show');
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  init();
+</script>
+</body>
+</html>

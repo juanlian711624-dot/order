@@ -206,14 +206,6 @@
     <div class="field">
       <label class="label">📅 餐點預訂日期</label>
       <input type="date" id="orderDate" />
-      <div class="menu-banner" id="menuBanner">
-        <div class="menu-line"><span class="menu-tag">今日特餐：</span><span id="specialText">載入中...</span></div>
-        <div class="menu-line">
-          <span class="menu-tag">當日配菜：</span>
-          <span id="sidesText">載入中...</span>
-          <span class="ref-badge">僅供參考</span>
-        </div>
-      </div>
     </div>
 
     <div class="field">
@@ -388,13 +380,6 @@
 
     function getEffectivePrice(item, type) {
       const origPrice = Number(item['price']) || 0;
-      if (type === 'main' && !initData.isSunday && initData.todaySpecial) {
-        const sp = initData.todaySpecial.trim();
-        const nm = (item['name'] || '').trim();
-        if (sp && nm && (nm === sp || nm.includes(sp) || sp.includes(nm))) {
-          return { price: 90, origPrice, isSpecial: true };
-        }
-      }
       return { price: origPrice, origPrice, isSpecial: false };
     }
 
@@ -417,11 +402,6 @@
         todaySides: menu.sides || menu.todaySides || '',
         isSunday: !!menu.isSunday
       };
-
-      document.getElementById('specialText').textContent =
-        initData.isSunday ? '週日公休' : (initData.todaySpecial || '無設定');
-      document.getElementById('sidesText').textContent =
-        initData.isSunday ? '週日公休' : (initData.todaySides || '無設定');
 
       const timeGrid = document.getElementById('timeGrid');
       timeGrid.innerHTML = '';

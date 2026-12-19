@@ -329,18 +329,99 @@
     }
   }
 
-  // 透過 RawBT URL Scheme 發送內容（改用 base64，ESC/POS 放大指令才不會被編碼弄壞）
+  // 把單據文字直接畫成 576px 寬的白底黑字圖片送給 RawBT（無 ESC/POS 控制碼，不會有亂碼與奇怪符號）
   function sendToRawBT(receiptText) {
-    const bytes = new TextEncoder().encode(receiptText);
-    let binary = '';
-    for (let i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i]);
+    const width = 576; // 80mm 出單機標準列印寬度 (dots)
+    const padding = 16;
+    const maxTextWidth = width - padding * 2;
+    const rawLines = String(receiptText || '').split('\n');
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // 依每行開頭決定字體大小與對齊方式
+    function getLineStyle(line, idx) {
+      const fontFamily = '"Noto Sans TC", "Microsoft JhengHei", sans-serif';
+      if (idx === 0) return { font: `bold 44px ${fontFamily}`, lineHeight: 58, align: 'center' };
+      if (line.startsWith('單號:') || line.startsWith('顧客:')) return { font: `bold 42px ${fontFamily}`, lineHeight: 54, align: 'left' };
+      if (line.startsWith('【餐點明細】') || line.startsWith('★ 備註:')) return { font: `bold 36px ${fontFamily}`, lineHeight: 48, align: 'left' };
+      if (line.startsWith('時間:')) return { font: `28px ${fontFamily}`, lineHeight: 38, align: 'left' };
+      if (/^-{5,}$/.test(line.trim())) return { type: 'divider', lineHeight: 24 };
+      return { font: `bold 38px ${fontFamily}`, lineHeight: 50, align: 'left' };
     }
-    const base64 = btoa(binary);
-    window.location.href = `rawbt:base64,${base64}`;
+
+    // 計算自動換行後的總高度
+    const drawQueue = [];
+    let totalHeight = padding;
+
+    rawLines.forEach((rawLine, idx) => {
+      const text = rawLine.trimEnd();
+      if (text === '') {
+        drawQueue.push({ type: 'space', lineHeight: 20 });
+        totalHeight += 20;
+        return;
+      }
+
+      const style = getLineStyle(text, idx);
+      if (style.type === 'divider') {
+        drawQueue.push({ type: 'divider', lineHeight: style.lineHeight });
+        totalHeight += style.lineHeight;
+        return;
+      }
+
+      ctx.font = style.font;
+      let current = '';
+      for (let i = 0; i < text.length; i++) {
+        const testLine = current + text[i];
+        if (ctx.measureText(testLine).width > maxTextWidth && current !== '') {
+          drawQueue.push({ type: 'text', text: current, ...style });
+          totalHeight += style.lineHeight;
+          current = text[i];
+        } else {
+          current = testLine;
+        }
+      }
+      if (current !== '') {
+        drawQueue.push({ type: 'text', text: current, ...style });
+        totalHeight += style.lineHeight;
+      }
+    });
+
+    totalHeight += padding;
+    canvas.width = width;
+    canvas.height = totalHeight;
+
+    // 繪製白底黑字
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, width, totalHeight);
+    ctx.fillStyle = '#000000';
+    ctx.textBaseline = 'top';
+
+    let y = padding;
+    drawQueue.forEach(item => {
+      if (item.type === 'divider') {
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(padding, y + item.lineHeight / 2);
+        ctx.lineTo(width - padding, y + item.lineHeight / 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (item.type === 'text') {
+        ctx.font = item.font;
+        ctx.textAlign = item.align;
+        const x = item.align === 'center' ? width / 2 : padding;
+        ctx.fillText(item.text, x, y);
+      }
+      y += item.lineHeight;
+    });
+
+    const dataUrl = canvas.toDataURL('image/png');
+    window.location.href = `rawbt:${dataUrl}`;
   }
 
-  // 把英文日期時間整理成簡潔格式（如 2026-12-17 19:00）
+  // 把英文日期時間轉成簡潔格式（如 2026-12-17）
   function cleanDate(val) {
     if (!val) return '';
     const d = new Date(val);
@@ -353,6 +434,7 @@
     return String(val);
   }
 
+  // 把英文時間轉成簡潔格式（如 19:00）
   function cleanTime(val) {
     if (!val) return '';
     const d = new Date(val);
@@ -365,39 +447,29 @@
   }
 
   function formatReceiptText(order) {
-    // ESC/POS 字體控制指令
-    const RESET  = '\x1B\x40';     // 初始化印表機
-    const NORMAL = '\x1D\x21\x00'; // 一般大小
-    const BIG    = '\x1D\x21\x11'; // 2倍寬 x 2倍高（超大字）
-    const TALL   = '\x1D\x21\x01'; // 1倍寬 x 2倍高（瘦長大字，適合品項與備註）
-    const CENTER = '\x1B\x61\x01'; // 置中
-    const LEFT   = '\x1B\x61\x00'; // 靠左
-
-    const width = Number(config.paperWidth) || 32;
-    const line = '-'.repeat(width);
     const dateStr = cleanDate(order.date);
     const timeStr = cleanTime(order.time);
-
     const lines = [
-      RESET + CENTER + BIG + (config.shopName || ''),
-      NORMAL + LEFT + line,
-      BIG + `單號: #${order.rowId}`,
-      TALL + `時間: ${dateStr} ${timeStr}`,
-      BIG + `顧客: ${order.customer}`,
-      NORMAL + line,
-      TALL + '【餐點明細】',
-      BIG + (order.items || ''),
-      NORMAL + line
+      config.shopName || '',
+      '----------',
+      `單號: #${order.rowId}`,
+      `時間: ${dateStr} ${timeStr}`,
+      `顧客: ${order.customer}`,
+      '----------',
+      '【餐點明細】',
+      order.items || '',
+      '----------'
     ];
 
     if (order.note) {
-      lines.push(TALL + `★ 備註: ${order.note}`);
-      lines.push(NORMAL + line);
+      lines.push(`★ 備註: ${order.note}`);
+      lines.push('----------');
     }
 
-    lines.push('\n\n\n'); // 預留裁紙空白行
+    lines.push('', ''); // 底部少量留白
     return lines.join('\n');
   }
+
   async function markOrderPrinted(rowId) {
     try {
       const res = await fetch(config.apiUrl, {

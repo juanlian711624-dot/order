@@ -329,34 +329,75 @@
     }
   }
 
-  // 透過 RawBT URL Scheme 發送純文字出單內容
+  // 透過 RawBT URL Scheme 發送內容（改用 base64，ESC/POS 放大指令才不會被編碼弄壞）
   function sendToRawBT(receiptText) {
-    const encoded = encodeURIComponent(receiptText);
-    window.location.href = `rawbt:${encoded}`;
+    const bytes = new TextEncoder().encode(receiptText);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    const base64 = btoa(binary);
+    window.location.href = `rawbt:base64,${base64}`;
+  }
+
+  // 把英文日期時間整理成簡潔格式（如 2026-12-17 19:00）
+  function cleanDate(val) {
+    if (!val) return '';
+    const d = new Date(val);
+    if (!isNaN(d.getTime()) && String(val).includes('GMT')) {
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+    return String(val);
+  }
+
+  function cleanTime(val) {
+    if (!val) return '';
+    const d = new Date(val);
+    if (!isNaN(d.getTime()) && String(val).includes('GMT')) {
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      return `${hh}:${mi}`;
+    }
+    return String(val);
   }
 
   function formatReceiptText(order) {
+    // ESC/POS 字體控制指令
+    const RESET  = '\x1B\x40';     // 初始化印表機
+    const NORMAL = '\x1D\x21\x00'; // 一般大小
+    const BIG    = '\x1D\x21\x11'; // 2倍寬 x 2倍高（超大字）
+    const TALL   = '\x1D\x21\x01'; // 1倍寬 x 2倍高（瘦長大字，適合品項與備註）
+    const CENTER = '\x1B\x61\x01'; // 置中
+    const LEFT   = '\x1B\x61\x00'; // 靠左
+
     const width = Number(config.paperWidth) || 32;
     const line = '-'.repeat(width);
+    const dateStr = cleanDate(order.date);
+    const timeStr = cleanTime(order.time);
+
     const lines = [
-      config.shopName,
-      line,
-      `單號: #${order.rowId}`,
-      `時間: ${order.date} ${order.time}`,
-      `顧客: ${order.customer}`,
-      line,
-      '【餐點明細】',
-      order.items,
-      line
+      RESET + CENTER + BIG + (config.shopName || ''),
+      NORMAL + LEFT + line,
+      BIG + `單號: #${order.rowId}`,
+      TALL + `時間: ${dateStr} ${timeStr}`,
+      BIG + `顧客: ${order.customer}`,
+      NORMAL + line,
+      TALL + '【餐點明細】',
+      BIG + (order.items || ''),
+      NORMAL + line
     ];
+
     if (order.note) {
-      lines.push(`★ 備註: ${order.note}`);
-      lines.push(line);
+      lines.push(TALL + `★ 備註: ${order.note}`);
+      lines.push(NORMAL + line);
     }
+
     lines.push('\n\n\n'); // 預留裁紙空白行
     return lines.join('\n');
   }
-
   async function markOrderPrinted(rowId) {
     try {
       const res = await fetch(config.apiUrl, {

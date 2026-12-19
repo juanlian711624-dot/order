@@ -1,610 +1,2904 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>門市 POS 接單與出單系統</title>
+  <title>挲草小廚 POS 接單點餐系統</title>
   <style>
     :root {
-      --primary: #0f766e;
-      --primary-dark: #115e59;
-      --accent: #f59e0b;
-      --danger: #dc2626;
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --text: #1e293b;
-      --muted: #64748b;
-      --border: #cbd5e1;
+      --teal: #0F766E;
+      --teal-dark: #0D5E58;
+      --teal-soft: #E6F7F5;
+      --teal-border: #99D5CE;
+      --yellow: #F2B705;
+      --yellow-dark: #CA8A04;
+      --yellow-soft: #FEF8DC;
+      --yellow-border: #F5D76E;
+      --bg: #F3F6F8;
+      --card: #FFFFFF;
+      --text: #1E293B;
+      --muted: #64748B;
+      --border: #DCE3EA;
+      --danger: #DC2626;
+      --danger-soft: #FEE2E2;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
     }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Microsoft JhengHei", sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
-    header {
-      background: var(--primary); color: #fff; padding: 12px 16px;
-      display: flex; justify-content: space-between; align-items: center;
-      position: sticky; top: 0; z-index: 50; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
     }
-    header h1 { margin: 0; font-size: 1.2rem; display: flex; align-items: center; gap: 8px; }
-    .status-badge {
-      font-size: 0.8rem; background: rgba(255,255,255,0.2); padding: 4px 10px;
-      border-radius: 999px; display: inline-flex; align-items: center; gap: 6px;
-    }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
-    .dot.offline { background: #f87171; }
-    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
     button {
-      border: none; border-radius: 8px; padding: 10px 14px; font-size: 0.95rem;
-      font-weight: bold; cursor: pointer; transition: 0.15s;
+      font-family: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      border: none;
+      outline: none;
+      transition: transform 0.06s ease, background 0.15s ease, opacity 0.15s ease;
     }
-    button:active { transform: scale(0.97); }
-    .btn-light { background: #fff; color: var(--primary); }
-    .btn-accent { background: var(--accent); color: #fff; }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
-    .btn-danger { background: var(--danger); color: #fff; }
+    button:active:not(:disabled) { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    .toolbar {
-      max-width: 1100px; margin: 14px auto 0; padding: 0 14px;
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
-    }
-    .tabs { display: flex; gap: 8px; }
-    .tab {
-      background: #e2e8f0; color: var(--text); padding: 8px 16px; border-radius: 8px; font-weight: bold;
-    }
-    .tab.active { background: var(--primary); color: #fff; }
-    .auto-print-box {
-      display: flex; align-items: center; gap: 8px; background: #fff;
-      padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.9rem;
+    input, select, textarea {
+      font-family: inherit;
+      color: var(--text);
     }
 
-    .container { max-width: 1100px; margin: 14px auto; padding: 0 14px; }
-    .grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px;
+    .view {
+      display: none;
+      width: 100%;
+      height: 100dvh;
+      flex-direction: column;
+      overflow: hidden;
     }
-    .card {
-      background: var(--card); border-radius: 12px; padding: 16px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.06); border-left: 6px solid var(--accent);
-      display: flex; flex-direction: column; justify-content: space-between;
-    }
-    .card.printed { border-left-color: #94a3b8; opacity: 0.85; }
-    .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
-    .customer { font-size: 1.15rem; font-weight: bold; }
-    .meta { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
-    .tag {
-      font-size: 0.8rem; padding: 4px 8px; border-radius: 6px; font-weight: bold;
-    }
-    .tag.pending { background: #fef3c7; color: #b45309; }
-    .tag.done { background: #e2e8f0; color: #475569; }
-    .items {
-      background: #f8fafc; padding: 10px; border-radius: 8px; margin: 8px 0;
-      font-size: 1.05rem; line-height: 1.5; white-space: pre-wrap; border: 1px solid #e2e8f0;
-    }
-    .note {
-      color: #b91c1c; background: #fef2f2; padding: 6px 10px; border-radius: 6px;
-      font-size: 0.9rem; margin-bottom: 10px; font-weight: bold;
-    }
-    .card-actions { display: flex; gap: 8px; margin-top: 8px; }
-    .card-actions button { flex: 1; }
+    .view.active { display: flex; }
 
-    /* Modal 彈窗 */
+    /* Top Header Bar */
+    .topbar {
+      height: 52px;
+      flex-shrink: 0;
+      background: linear-gradient(90deg, var(--teal-dark) 0%, var(--teal) 100%);
+      color: #FFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.18);
+    }
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-title {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--yellow);
+      display: inline-block;
+    }
+    .btn-back {
+      background: rgba(255, 255, 255, 0.18);
+      color: #FFF;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 10px;
+    }
+    .btn-top-action {
+      background: var(--yellow);
+      color: #1E293B;
+      font-size: 14px;
+      font-weight: 800;
+      padding: 7px 14px;
+      border-radius: 10px;
+    }
+    .btn-top-ghost {
+      background: rgba(255, 255, 255, 0.18);
+      color: #FFF;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 10px;
+    }
+    .clock-pill {
+      font-variant-numeric: tabular-nums;
+      background: rgba(255, 255, 255, 0.16);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .conn-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.16);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .conn-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #94A3B8;
+    }
+    .conn-dot.ok { background: #4ADE80; }
+    .conn-dot.warn { background: #FACC15; }
+    .conn-dot.err { background: #F87171; }
+
+    /* ==================== 0. 主選單畫面 ==================== */
+    .home-body {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      padding: 24px 28px;
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      align-items: center;
+      overflow-y: auto;
+    }
+    .home-menu {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .home-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 22px 24px;
+      box-shadow: var(--shadow);
+      color: var(--text);
+      text-align: left;
+    }
+    .home-btn .hb-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .home-btn .hb-num {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+      font-size: 22px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .home-btn .hb-title {
+      font-size: 24px;
+      font-weight: 800;
+    }
+    .home-btn .hb-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .home-btn.primary {
+      background: linear-gradient(135deg, var(--teal) 0%, #149188 100%);
+      border-color: var(--teal-dark);
+      color: #FFF;
+    }
+    .home-btn.primary .hb-num {
+      background: var(--yellow);
+      color: #1E293B;
+    }
+    .home-btn.primary .hb-sub { color: rgba(255, 255, 255, 0.85); }
+    .badge-count {
+      background: var(--danger);
+      color: #FFF;
+      font-size: 15px;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+    .badge-lock {
+      background: var(--yellow-soft);
+      color: var(--yellow-dark);
+      border: 1px solid var(--yellow-border);
+      font-size: 13px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .login-card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      padding: 22px 24px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .login-title {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--teal-dark);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .login-hint {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: -8px;
+    }
+    .pin-display {
+      height: 58px;
+      background: #F8FAFC;
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      font-size: 28px;
+      letter-spacing: 6px;
+      font-weight: 900;
+    }
+    .pin-display.error {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+    }
+    .pin-msg {
+      font-size: 13px;
+      font-weight: 700;
+      min-height: 18px;
+      text-align: center;
+      color: var(--danger);
+    }
+    .pin-keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .pk-btn {
+      height: 58px;
+      border-radius: 12px;
+      background: #F1F5F9;
+      border: 1px solid var(--border);
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .pk-btn.fn {
+      background: var(--yellow-soft);
+      border-color: var(--yellow-border);
+      font-size: 16px;
+      color: #713F12;
+    }
+    .btn-login-submit {
+      height: 54px;
+      border-radius: 14px;
+      background: var(--yellow);
+      color: #1E293B;
+      font-size: 18px;
+      font-weight: 900;
+      box-shadow: 0 2px 6px rgba(202, 138, 4, 0.25);
+    }
+    .unlocked-box {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 28px 16px;
+      background: var(--teal-soft);
+      border: 2px solid var(--teal-border);
+      border-radius: 16px;
+      text-align: center;
+    }
+    .unlocked-box.show { display: flex; }
+
+    /* ==================== 1. 點餐系統畫面 ==================== */
+    .order-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 45% 55%;
+      gap: 10px;
+      padding: 10px;
+      overflow: hidden;
+    }
+    .order-left, .order-right {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+      min-height: 0;
+    }
+    .order-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .live-time-bar {
+      background: var(--yellow-soft);
+      border: 1px solid var(--yellow-border);
+      color: #713F12;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .cart-wrap {
+      flex: 1;
+      min-height: 120px;
+      overflow-y: auto;
+    }
+    .cart-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 15px;
+    }
+    .cart-table th {
+      position: sticky;
+      top: 0;
+      background: #F1F5F9;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+      padding: 8px 8px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .cart-table th.num, .cart-table td.num { text-align: right; }
+    .cart-table th.ctr, .cart-table td.ctr { text-align: center; }
+    .cart-row {
+      border-bottom: 1px solid #EEF2F6;
+      cursor: pointer;
+    }
+    .cart-row td {
+      padding: 9px 8px;
+      font-weight: 700;
+      vertical-align: middle;
+    }
+    .cart-row.selected {
+      background: var(--teal-soft);
+      box-shadow: inset 4px 0 0 var(--teal);
+    }
+    .custom-tag {
+      display: inline-block;
+      margin-left: 5px;
+      padding: 1px 6px;
+      font-size: 11px;
+      font-weight: 800;
+      border-radius: 6px;
+      background: var(--yellow);
+      color: #1E293B;
+    }
+    .cart-empty {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .cart-summary {
+      padding: 8px 10px;
+      background: #F8FAFC;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .sum-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .btn-sm {
+      padding: 8px 11px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .btn-danger-soft {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid #FCA5A5;
+    }
+    .btn-price-edit {
+      background: var(--yellow);
+      color: #1E293B;
+      border: 1px solid var(--yellow-dark);
+    }
+    .sum-total-box {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .sum-bento-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .sum-total {
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--teal-dark);
+      line-height: 1.1;
+    }
+
+    /* Customer Inputs */
+    .cust-card {
+      padding: 8px 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 8px;
+      flex-shrink: 0;
+    }
+    .cust-field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cust-field.full { grid-column: 1 / -1; }
+    .cust-field label {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--muted);
+      width: 56px;
+      flex-shrink: 0;
+    }
+    .cust-field input {
+      flex: 1;
+      min-width: 0;
+      height: 36px;
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      padding: 0 9px;
+      font-size: 14px;
+      font-weight: 600;
+      background: #FFF;
+    }
+    .cust-field input:focus {
+      border-color: var(--teal);
+      outline: none;
+    }
+    .btn-now {
+      height: 36px;
+      padding: 0 8px;
+      border-radius: 9px;
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+      font-size: 12px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .btn-submit-order {
+      height: 52px;
+      flex-shrink: 0;
+      border-radius: 13px;
+      background: linear-gradient(135deg, var(--teal) 0%, #149188 100%);
+      color: #FFF;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      box-shadow: 0 3px 10px rgba(15, 118, 110, 0.25);
+    }
+
+    /* Right side: Tabs + 4x6 grid + Numpad */
+    .cat-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .cat-tab {
+      height: 44px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 2px solid var(--border);
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+    .cat-tab.active {
+      background: var(--teal);
+      border-color: var(--teal-dark);
+      color: #FFF;
+      box-shadow: 0 2px 8px rgba(15, 118, 110, 0.2);
+    }
+    .cat-tab[data-cat="主菜單點"].active {
+      background: #D97706;
+      border-color: #B45309;
+    }
+    .cat-tab[data-cat="配菜單點"].active {
+      background: #0284C7;
+      border-color: #0369A1;
+    }
+
+    .product-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(6, 1fr);
+      gap: 7px;
+    }
+    .prod-btn {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 6px;
+      text-align: center;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+      overflow: hidden;
+    }
+    .prod-btn:hover { border-color: var(--teal-border); }
+    .prod-btn.cat-bento { border-top: 4px solid var(--teal); }
+    .prod-btn.cat-main { border-top: 4px solid #D97706; }
+    .prod-btn.cat-side { border-top: 4px solid #0284C7; }
+    .prod-btn .p-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.15;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .prod-btn .p-price {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--teal-dark);
+      margin-top: 3px;
+    }
+    .prod-btn.empty {
+      background: rgba(255, 255, 255, 0.4);
+      border: 1.5px dashed #CBD5E1;
+      box-shadow: none;
+      cursor: default;
+    }
+
+    .grid-pager {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .grid-pager.show { display: flex; }
+
+    .order-numpad {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .on-btn {
+      height: 50px;
+      border-radius: 11px;
+      background: var(--card);
+      border: 2px solid var(--border);
+      font-size: 21px;
+      font-weight: 900;
+      color: var(--text);
+    }
+    .on-btn.fn {
+      background: var(--yellow-soft);
+      border-color: var(--yellow-border);
+      font-size: 15px;
+      color: #713F12;
+    }
+    .on-btn.del {
+      background: var(--danger-soft);
+      border-color: #FCA5A5;
+      font-size: 14px;
+      color: var(--danger);
+    }
+
+    /* ==================== 2. 訂單管理畫面 ==================== */
+    .manage-toolbar {
+      padding: 12px 16px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .pill-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill-tab {
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: #F1F5F9;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .pill-tab.active {
+      background: var(--teal);
+      color: #FFF;
+    }
+    .orders-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px;
+    }
+    .orders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
+    }
+    .o-card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .o-card.pending { border-color: var(--yellow-border); }
+    .o-card.printed { opacity: 0.9; }
+    .o-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .o-id {
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--teal-dark);
+    }
+    .o-time {
+      font-size: 18px;
+      font-weight: 900;
+      color: #B45309;
+      background: var(--yellow-soft);
+      padding: 2px 10px;
+      border-radius: 8px;
+    }
+    .o-status {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .o-status.pending { background: #FEF3C7; color: #92400E; }
+    .o-status.printed { background: var(--teal-soft); color: var(--teal-dark); }
+    .o-meta {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .o-cust {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .o-items {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .o-note {
+      background: #FEF9C3;
+      border: 1.5px solid var(--yellow);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #713F12;
+    }
+    .o-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: auto;
+      padding-top: 4px;
+    }
+    .o-total {
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--teal-dark);
+    }
+    .o-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .btn-print-main {
+      height: 44px;
+      border-radius: 10px;
+      background: var(--teal);
+      color: #FFF;
+      font-size: 16px;
+      font-weight: 800;
+    }
+    .btn-print-re {
+      height: 44px;
+      border-radius: 10px;
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+      border: 1.5px solid var(--teal-border);
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .btn-cancel-o {
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      background: #FFF;
+      color: var(--danger);
+      border: 1.5px solid #FCA5A5;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    /* ==================== 3. 統計查詢畫面 ==================== */
+    .stats-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .stats-modes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .stats-mode-btn {
+      height: 58px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 2px solid var(--border);
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--muted);
+      box-shadow: var(--shadow);
+    }
+    .stats-mode-btn.active {
+      background: var(--teal);
+      border-color: var(--teal-dark);
+      color: #FFF;
+    }
+    .custom-range-bar {
+      display: none;
+      background: var(--card);
+      border: 2px solid var(--yellow-border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .custom-range-bar.show { display: flex; }
+    .custom-range-bar input {
+      height: 40px;
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      padding: 0 10px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .range-caption {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      border-top: 5px solid var(--teal);
+    }
+    .kpi-card.money { border-top-color: var(--yellow); }
+    .kpi-card.count { border-top-color: #0284C7; }
+    .kpi-label { font-size: 14px; font-weight: 800; color: var(--muted); }
+    .kpi-val {
+      font-size: 36px;
+      font-weight: 900;
+      color: var(--text);
+      margin: 6px 0 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub { font-size: 13px; color: var(--muted); font-weight: 600; }
+
+    .panel-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .panel-head h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--teal-dark);
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 15px;
+    }
+    .data-table th {
+      background: #F1F5F9;
+      padding: 10px 12px;
+      text-align: left;
+      font-weight: 800;
+      color: var(--muted);
+      border-bottom: 2px solid var(--border);
+    }
+    .data-table td {
+      padding: 11px 12px;
+      border-bottom: 1px solid #EEF2F6;
+      font-weight: 700;
+    }
+    .data-table th.num, .data-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .stat-qty-big {
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--teal-dark);
+    }
+
+    /* ==================== 4. 系統設定畫面 ==================== */
+    .settings-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .settings-section { display: none; flex-direction: column; gap: 14px; }
+    .settings-section.active { display: flex; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .form-field { display: flex; flex-direction: column; gap: 5px; }
+    .form-field.full { grid-column: 1 / -1; }
+    .form-field label { font-size: 14px; font-weight: 800; color: var(--text); }
+    .form-field input, .form-field select {
+      height: 44px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 0 12px;
+      font-size: 15px;
+      font-weight: 600;
+      background: #FFF;
+    }
+    .form-hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
+    .cat-badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .cat-badge.bento { background: var(--teal-soft); color: var(--teal-dark); }
+    .cat-badge.main { background: #FEF3C7; color: #92400E; }
+    .cat-badge.side { background: #E0F2FE; color: #075985; }
+    .btn-primary {
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 10px;
+      background: var(--teal);
+      color: #FFF;
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .btn-yellow {
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 10px;
+      background: var(--yellow);
+      color: #1E293B;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    /* ==================== Modal & Toast ==================== */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.5);
-      display: none; justify-content: center; align-items: center; z-index: 100; padding: 16px;
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
     }
     .modal-backdrop.show { display: flex; }
-    .modal {
-      background: #fff; border-radius: 14px; width: 100%; max-width: 480px;
-      padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;
+    .modal-box {
+      background: var(--card);
+      border-radius: 20px;
+      width: 100%;
+      max-width: 480px;
+      padding: 20px 22px;
+      box-shadow: 0 12px 36px rgba(15, 23, 42, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 92dvh;
+      overflow-y: auto;
     }
-    .modal h2 { margin-top: 0; font-size: 1.2rem; }
-    .form-group { margin-bottom: 12px; }
-    .form-group label { display: block; font-size: 0.9rem; font-weight: bold; margin-bottom: 4px; }
-    .form-group input, .form-group textarea, .form-group select {
-      width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem;
+    .modal-title {
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--teal-dark);
+      margin: 0;
     }
-    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-    .empty { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 1.1rem; }
+    .pm-display {
+      background: var(--yellow-soft);
+      border: 2px solid var(--yellow);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    .pm-price-val {
+      font-size: 34px;
+      font-weight: 900;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .pm-quick {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+    }
+    .pm-qbtn {
+      height: 38px;
+      border-radius: 9px;
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .pm-numpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #1E293B;
+      color: #FFF;
+      padding: 12px 22px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 700;
+      z-index: 200;
+      opacity: 0;
+      transition: all 0.25s ease;
+      pointer-events: none;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 900px) {
+      .home-body { grid-template-columns: 1fr; padding: 14px; }
+      .order-layout { grid-template-columns: 1fr; overflow-y: auto; }
+      .kpi-grid, .stats-modes { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
 
-<header>
-  <div>
-    <h1 id="shopTitleDisplay">🍱 門市 POS 接單系統</h1>
-    <div class="status-badge">
-      <span class="dot" id="connDot"></span>
-      <span id="connText">連線中...</span>
-    </div>
-  </div>
-  <div class="header-actions">
-    <button class="btn-accent" onclick="openNewOrderModal()">＋ 現場點餐</button>
-    <button class="btn-light" onclick="fetchOrders(true)">🔄 立即更新</button>
-    <button class="btn-light" onclick="openSettingsModal()">⚙️ 設定</button>
-  </div>
-</header>
+  <!-- ==================== 0. 主選單畫面 ==================== -->
+  <section id="view-home" class="view active">
+    <header class="topbar">
+      <div class="brand-title"><span class="brand-dot"></span><span id="homeShopName">挲草小廚</span> POS 系統</div>
+      <div class="topbar-right">
+        <div class="conn-pill"><span id="homeConnDot" class="conn-dot"></span><span id="homeConnText">檢查連線中...</span></div>
+        <div id="homeClock" class="clock-pill">--:--:--</div>
+      </div>
+    </header>
 
-<div class="toolbar">
-  <div class="tabs">
-    <button class="tab active" id="tabPending" onclick="setFilter('pending')">待出單 (<span id="countPending">0</span>)</button>
-    <button class="tab" id="tabAll" onclick="setFilter('all')">今日全部 (<span id="countAll">0</span>)</button>
-  </div>
-  <label class="auto-print-box">
-    <input type="checkbox" id="autoPrintToggle" onchange="saveAutoPrintSetting()" />
-    <span>新訂單自動呼叫 RawBT 出單</span>
-  </label>
-</div>
-
-<div class="container">
-  <div id="orderList" class="grid"></div>
-</div>
-
-<!-- 現場點餐 Modal -->
-<div class="modal-backdrop" id="newOrderModal">
-  <div class="modal">
-    <h2>＋ 現場快速點餐</h2>
-    <div class="form-group">
-      <label>顧客名稱 / 桌號</label>
-      <input type="text" id="newCustomer" placeholder="例如：現場客人、外帶 1 號" value="現場客人" />
-    </div>
-    <div class="form-group">
-      <label>餐點品項（必填）</label>
-      <textarea id="newItems" rows="4" placeholder="例如：&#10;招牌排骨飯 x2&#10;雞腿飯 x1"></textarea>
-    </div>
-    <div class="form-group">
-      <label>備註</label>
-      <input type="text" id="newNote" placeholder="例如：少飯、不要酸菜、加辣" />
-    </div>
-    <div class="modal-footer">
-      <button class="btn-outline" onclick="closeModal('newOrderModal')">取消</button>
-      <button class="btn-primary" onclick="submitNewOrder(true)">送出並立即出單</button>
-    </div>
-  </div>
-</div>
-
-<!-- 系統設定 Modal -->
-<div class="modal-backdrop" id="settingsModal">
-  <div class="modal">
-    <h2>⚙️ POS 與出單機設定</h2>
-    <div class="form-group">
-      <label>店名標題（顯示於出單頂端）</label>
-      <input type="text" id="cfgShopName" />
-    </div>
-    <div class="form-group">
-      <label>Google Apps Script API 網址</label>
-      <input type="text" id="cfgApiUrl" />
-    </div>
-    <div class="form-group">
-      <label>連線金鑰 (API_SECRET_TOKEN)</label>
-      <input type="text" id="cfgToken" />
-    </div>
-    <div class="form-group">
-      <label>出單機紙張寬度</label>
-      <select id="cfgPaperWidth">
-        <option value="32">58mm 熱感應紙（每行 32 字元）</option>
-        <option value="48">80mm 熱感應紙（每行 48 字元）</option>
-      </select>
-    </div>
-    <div class="form-group">
-      <label>自動更新頻率（秒）</label>
-      <input type="number" id="cfgInterval" min="5" max="120" />
-    </div>
-    <div class="modal-footer">
-      <button class="btn-outline" onclick="testRawBT()">🖨️ 測試 RawBT 列印</button>
-      <button class="btn-outline" onclick="closeModal('settingsModal')">取消</button>
-      <button class="btn-primary" onclick="saveSettings()">儲存設定</button>
-    </div>
-  </div>
-</div>
-
-<script>
-  // 預設連線參數（已填入你提供的部署網址與金鑰）
-  const DEFAULT_CONFIG = {
-    shopName: '美味便當專賣店',
-    apiUrl: 'https://script.google.com/macros/s/AKfycbz9g5Q5I0Y4BKfnlZrWhYqjgIv22iy0HsuecF-wN3icEi0eZYZnykeZWEQRpxNRtZC-VQ/exec',
-    token: 'sociao25381458',
-    paperWidth: 32,
-    pollInterval: 10,
-    autoPrint: false
-  };
-
-  let config = loadConfig();
-  let allOrders = [];
-  let currentFilter = 'pending';
-  let pollTimer = null;
-  let autoPrintingIds = new Set();
-
-  function loadConfig() {
-    try {
-      const saved = JSON.parse(localStorage.getItem('pos_config') || '{}');
-      return { ...DEFAULT_CONFIG, ...saved };
-    } catch {
-      return { ...DEFAULT_CONFIG };
-    }
-  }
-
-  function init() {
-    document.getElementById('shopTitleDisplay').textContent = '🍱 ' + config.shopName;
-    document.getElementById('autoPrintToggle').checked = !!config.autoPrint;
-    startPolling();
-    fetchOrders();
-  }
-
-  function startPolling() {
-    if (pollTimer) clearInterval(pollTimer);
-    const sec = Math.max(5, Number(config.pollInterval) || 10);
-    pollTimer = setInterval(() => fetchOrders(false), sec * 1000);
-  }
-
-  function setConnStatus(ok, msg) {
-    const dot = document.getElementById('connDot');
-    const text = document.getElementById('connText');
-    dot.className = ok ? 'dot' : 'dot offline';
-    text.textContent = msg;
-  }
-
-  async function fetchOrders(manual = false) {
-    if (manual) setConnStatus(true, '正在更新...');
-    try {
-      const url = `${config.apiUrl}?token=${encodeURIComponent(config.token)}&_t=${Date.now()}`;
-      const res = await fetch(url);
-      const data = await res.json();
-
-      if (!data.ok) {
-        setConnStatus(false, data.error || '讀取失敗');
-        return;
-      }
-
-      allOrders = data.orders || [];
-      setConnStatus(true, `已連線 (${data.updatedAt || '剛剛'})`);
-      renderOrders();
-
-      // 若開啟「新訂單自動出單」，自動處理第一筆尚未列印的訂單
-      if (config.autoPrint) {
-        const nextPending = allOrders.find(o => o.status !== '已出單' && !autoPrintingIds.has(o.rowId));
-        if (nextPending) {
-          autoPrintingIds.add(nextPending.rowId);
-          await printAndMarkOrder(nextPending.rowId, true);
-        }
-      }
-    } catch (err) {
-      setConnStatus(false, '網路或 API 連線錯誤');
-      console.error(err);
-    }
-  }
-
-  function setFilter(type) {
-    currentFilter = type;
-    document.getElementById('tabPending').classList.toggle('active', type === 'pending');
-    document.getElementById('tabAll').classList.toggle('active', type === 'all');
-    renderOrders();
-  }
-
-  function renderOrders() {
-    const pendingList = allOrders.filter(o => o.status !== '已出單');
-    document.getElementById('countPending').textContent = pendingList.length;
-    document.getElementById('countAll').textContent = allOrders.length;
-
-    const listToShow = currentFilter === 'pending' ? pendingList : allOrders;
-    const container = document.getElementById('orderList');
-
-    if (listToShow.length === 0) {
-      container.innerHTML = `<div class="empty">目前沒有${currentFilter === 'pending' ? '待出單的' : ''}訂單 🎉</div>`;
-      return;
-    }
-
-    container.innerHTML = listToShow.map(o => {
-      const isDone = o.status === '已出單';
-      return `
-        <div class="card ${isDone ? 'printed' : ''}">
-          <div>
-            <div class="card-header">
-              <div>
-                <div class="customer">${escapeHtml(o.customer || '未填寫顧客')}</div>
-                <div class="meta">#${o.rowId} ｜ ${escapeHtml(o.date)} ${escapeHtml(o.time)}</div>
-              </div>
-              <span class="tag ${isDone ? 'done' : 'pending'}">${isDone ? '已出單' : '待出單'}</span>
+    <div class="home-body">
+      <div class="home-menu">
+        <button class="home-btn primary" data-nav="view-order">
+          <div class="hb-left">
+            <div class="hb-num">1</div>
+            <div>
+              <div class="hb-title">點餐系統</div>
+              <div class="hb-sub">現場點單、改價升級、送出直接寫入並出單</div>
             </div>
-            <div class="items">${escapeHtml(o.items)}</div>
-            ${o.note ? `<div class="note">備註：${escapeHtml(o.note)}</div>` : ''}
           </div>
-          <div class="card-actions">
-            <button class="btn-primary" onclick="printAndMarkOrder(${o.rowId}, ${!isDone})">
-              🖨️ ${isDone ? '補印單據' : '列印並標記已出單'}
-            </button>
-            ${!isDone ? `<button class="btn-outline" onclick="markOrderPrinted(${o.rowId})">僅標記已出單</button>` : ''}
+        </button>
+
+        <button class="home-btn" data-nav="view-manage">
+          <div class="hb-left">
+            <div class="hb-num">2</div>
+            <div>
+              <div class="hb-title">訂單管理</div>
+              <div class="hb-sub">接單列印、補印單據、取消訂單</div>
+            </div>
+          </div>
+          <span id="homePendingBadge" class="badge-count" style="display:none;">0</span>
+        </button>
+
+        <button class="home-btn" data-nav="view-stats">
+          <div class="hb-left">
+            <div class="hb-num">3</div>
+            <div>
+              <div class="hb-title">統計查詢</div>
+              <div class="hb-sub">本日 / 自選時段 / 本月備餐數量與金額</div>
+            </div>
+          </div>
+        </button>
+
+        <button id="btnHomeSettings" class="home-btn">
+          <div class="hb-left">
+            <div class="hb-num" style="background:var(--yellow-soft);color:#713F12;">4</div>
+            <div>
+              <div class="hb-title">系統設定</div>
+              <div class="hb-sub">商品資料、價格、統計歸類與連線密碼</div>
+            </div>
+          </div>
+          <span id="homeLockBadge" class="badge-lock">需登入</span>
+        </button>
+      </div>
+
+      <div class="login-card">
+        <div class="login-title">
+          <span>管理員登入</span>
+          <span style="font-size:12px;color:var(--muted);font-weight:700;">僅「系統設定」需要</span>
+        </div>
+
+        <div id="pinLockedBox">
+          <div class="login-hint" style="margin-bottom:10px;">1～3 免登入直接使用；欲進入系統設定請輸入 4 位數密碼</div>
+          <div id="pinDisplay" class="pin-display">－ － － －</div>
+          <div id="pinMsg" class="pin-msg"></div>
+          <div id="pinKeypad" class="pin-keypad">
+            <button class="pk-btn" data-pin="1">1</button>
+            <button class="pk-btn" data-pin="2">2</button>
+            <button class="pk-btn" data-pin="3">3</button>
+            <button class="pk-btn" data-pin="4">4</button>
+            <button class="pk-btn" data-pin="5">5</button>
+            <button class="pk-btn" data-pin="6">6</button>
+            <button class="pk-btn" data-pin="7">7</button>
+            <button class="pk-btn" data-pin="8">8</button>
+            <button class="pk-btn" data-pin="9">9</button>
+            <button class="pk-btn fn" data-pin="clear">清除</button>
+            <button class="pk-btn" data-pin="0">0</button>
+            <button class="pk-btn fn" data-pin="back">退格</button>
+          </div>
+          <button id="btnPinLogin" class="btn-login-submit" style="width:100%;margin-top:12px;">登入系統設定</button>
+        </div>
+
+        <div id="pinUnlockedBox" class="unlocked-box">
+          <div style="font-size:22px;font-weight:900;color:var(--teal-dark);">✓ 管理員已登入</div>
+          <div style="font-size:14px;color:var(--muted);">可直接點選左側「4. 系統設定」或下方按鈕</div>
+          <button class="btn-primary" style="width:100%;" data-nav="view-settings">進入系統設定</button>
+          <button id="btnLogoutHome" class="btn-sm btn-danger-soft" style="width:100%;padding:10px;">鎖定並登出</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 1. 點餐系統畫面 ==================== -->
+  <section id="view-order" class="view">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-back" data-nav="view-home">← 主選單</button>
+        <div class="brand-title"><span class="brand-dot"></span>點餐系統</div>
+      </div>
+      <div class="topbar-right">
+        <div id="orderTopClock" class="clock-pill">--:--:--</div>
+      </div>
+    </header>
+
+    <div class="order-layout">
+      <!-- 左半邊：當下時間 + 明細表 + 合計/改價 + 客戶資訊 + 送出 -->
+      <div class="order-left">
+        <div class="live-time-bar">
+          <span>當下時間（將同步印在單據上）</span>
+          <span id="orderLiveClock">----/--/-- --:--:--</span>
+        </div>
+
+        <div class="order-card" style="flex:1;min-height:0;">
+          <div class="cart-wrap">
+            <table class="cart-table">
+              <thead>
+                <tr>
+                  <th>品項</th>
+                  <th class="ctr" style="width:52px;">數量</th>
+                  <th class="num" style="width:68px;">單價</th>
+                  <th class="num" style="width:76px;">金額</th>
+                </tr>
+              </thead>
+              <tbody id="cartBody">
+                <tr><td colspan="4" class="cart-empty">請點選右側商品加入餐點</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="cart-summary">
+            <div class="sum-actions">
+              <button id="btnClearCart" class="btn-sm btn-danger-soft">清空</button>
+              <button id="btnEditPrice" class="btn-sm btn-price-edit">更改金額</button>
+            </div>
+            <div class="sum-total-box">
+              <div id="cartBentoCount" class="sum-bento-label">便當 0 個</div>
+              <div id="cartTotal" class="sum-total">合計 $0</div>
+            </div>
           </div>
         </div>
-      `;
-    }).join('');
-  }
 
-  // 呼叫 RawBT 列印並同步更新試算表狀態
-  async function printAndMarkOrder(rowId, shouldMark) {
-    const order = allOrders.find(o => o.rowId === rowId);
-    if (!order) return;
+        <div class="order-card cust-card">
+          <div class="cust-field">
+            <label for="custName">客戶</label>
+            <input id="custName" type="text" placeholder="姓名或單位（預設現場客）" />
+          </div>
+          <div class="cust-field">
+            <label for="custTime">取餐時間</label>
+            <input id="custTime" type="time" />
+            <button id="btnTimeNow" class="btn-now">現在</button>
+          </div>
+          <div class="cust-field">
+            <label for="custPhone">電話</label>
+            <input id="custPhone" type="tel" placeholder="聯絡電話" />
+          </div>
+          <div class="cust-field">
+            <label for="custAddress">地址</label>
+            <input id="custAddress" type="text" placeholder="外送地址或地點" />
+          </div>
+          <div class="cust-field full">
+            <label for="custNote">備註</label>
+            <input id="custNote" type="text" placeholder="例如：少飯、不要餐具、加辣..." />
+          </div>
+        </div>
 
-    sendToRawBT(formatReceiptText(order));
+        <button id="btnSubmitOrder" class="btn-submit-order">送出並出單列印</button>
+      </div>
 
-    if (shouldMark) {
-      await markOrderPrinted(rowId);
-    }
-  }
+      <!-- 右半邊：3 標籤 + 4x6 品項 + 0-9 數字鍵 -->
+      <div class="order-right">
+        <div id="catTabs" class="cat-tabs">
+          <button class="cat-tab active" data-cat="便當">便當</button>
+          <button class="cat-tab" data-cat="主菜單點">主菜單點</button>
+          <button class="cat-tab" data-cat="配菜單點">配菜單點</button>
+        </div>
 
-  // 把單據文字直接畫成 576px 寬的白底黑字圖片送給 RawBT（無 ESC/POS 控制碼，不會有亂碼與奇怪符號）
-  function sendToRawBT(receiptText) {
-    const width = 576; // 80mm 出單機標準列印寬度 (dots)
-    const padding = 16;
-    const maxTextWidth = width - padding * 2;
-    const rawLines = String(receiptText || '').split('\n');
+        <div id="productGrid" class="product-grid"></div>
 
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
+        <div id="gridPager" class="grid-pager">
+          <button id="btnPrevPage" class="btn-sm btn-top-ghost" style="color:var(--teal-dark);background:#FFF;border:1px solid var(--border);">‹ 上一頁</button>
+          <span id="pageInfo" style="font-size:13px;font-weight:800;color:var(--muted);">1 / 1</span>
+          <button id="btnNextPage" class="btn-sm btn-top-ghost" style="color:var(--teal-dark);background:#FFF;border:1px solid var(--border);">下一頁 ›</button>
+        </div>
 
-    // 依每行開頭決定字體大小與對齊方式
-    function getLineStyle(line, idx) {
-      const fontFamily = '"Noto Sans TC", "Microsoft JhengHei", sans-serif';
-      if (idx === 0) return { font: `bold 44px ${fontFamily}`, lineHeight: 58, align: 'center' };
-      if (line.startsWith('單號:') || line.startsWith('顧客:')) return { font: `bold 42px ${fontFamily}`, lineHeight: 54, align: 'left' };
-      if (line.startsWith('【餐點明細】') || line.startsWith('★ 備註:')) return { font: `bold 36px ${fontFamily}`, lineHeight: 48, align: 'left' };
-      if (line.startsWith('時間:')) return { font: `28px ${fontFamily}`, lineHeight: 38, align: 'left' };
-      if (/^-{5,}$/.test(line.trim())) return { type: 'divider', lineHeight: 24 };
-      return { font: `bold 38px ${fontFamily}`, lineHeight: 50, align: 'left' };
-    }
+        <div id="orderNumpad" class="order-numpad">
+          <button class="on-btn" data-num="1">1</button>
+          <button class="on-btn" data-num="2">2</button>
+          <button class="on-btn" data-num="3">3</button>
+          <button class="on-btn" data-num="4">4</button>
+          <button class="on-btn" data-num="5">5</button>
+          <button class="on-btn fn" data-num="back">退格</button>
+          <button class="on-btn" data-num="6">6</button>
+          <button class="on-btn" data-num="7">7</button>
+          <button class="on-btn" data-num="8">8</button>
+          <button class="on-btn" data-num="9">9</button>
+          <button class="on-btn" data-num="0">0</button>
+          <button class="on-btn del" data-num="remove">刪除此項</button>
+        </div>
+      </div>
+    </div>
+  </section>
 
-    // 計算自動換行後的總高度
-    const drawQueue = [];
-    let totalHeight = padding;
+  <!-- ==================== 2. 訂單管理畫面 ==================== -->
+  <section id="view-manage" class="view">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-back" data-nav="view-home">← 主選單</button>
+        <div class="brand-title"><span class="brand-dot"></span>訂單管理</div>
+      </div>
+      <div class="topbar-right">
+        <span id="autoRefreshLabel" style="font-size:13px;opacity:0.85;">每 25 秒自動更新</span>
+        <button id="btnRefreshOrders" class="btn-top-action">重新整理</button>
+      </div>
+    </header>
 
-    rawLines.forEach((rawLine, idx) => {
-      const text = rawLine.trimEnd();
-      if (text === '') {
-        drawQueue.push({ type: 'space', lineHeight: 20 });
-        totalHeight += 20;
-        return;
-      }
+    <div class="manage-toolbar">
+      <div id="manageTabs" class="pill-tabs">
+        <button class="pill-tab active" data-filter="pending">待處理 (0)</button>
+        <button class="pill-tab" data-filter="printed">已出單 (0)</button>
+        <button class="pill-tab" data-filter="all">全部 (0)</button>
+      </div>
+      <div style="font-size:13px;color:var(--muted);font-weight:700;">首次按「出單列印」會記錄出單時間並納入備餐統計</div>
+    </div>
 
-      const style = getLineStyle(text, idx);
-      if (style.type === 'divider') {
-        drawQueue.push({ type: 'divider', lineHeight: style.lineHeight });
-        totalHeight += style.lineHeight;
-        return;
-      }
+    <div class="orders-scroll">
+      <div id="ordersGrid" class="orders-grid"></div>
+    </div>
+  </section>
 
-      ctx.font = style.font;
-      let current = '';
-      for (let i = 0; i < text.length; i++) {
-        const testLine = current + text[i];
-        if (ctx.measureText(testLine).width > maxTextWidth && current !== '') {
-          drawQueue.push({ type: 'text', text: current, ...style });
-          totalHeight += style.lineHeight;
-          current = text[i];
-        } else {
-          current = testLine;
+  <!-- ==================== 3. 統計查詢畫面 ==================== -->
+  <section id="view-stats" class="view">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-back" data-nav="view-home">← 主選單</button>
+        <div class="brand-title"><span class="brand-dot"></span>統計查詢</div>
+      </div>
+      <div class="topbar-right">
+        <button id="btnPrintStats" class="btn-top-ghost">列印統計報表</button>
+        <button id="btnRefreshStats" class="btn-top-action">重新載入資料</button>
+      </div>
+    </header>
+
+    <div class="stats-body">
+      <div id="statsModeBtns" class="stats-modes">
+        <button class="stats-mode-btn active" data-mode="today">1. 本日數量統計</button>
+        <button class="stats-mode-btn" data-mode="custom">2. 自選時間統計</button>
+        <button class="stats-mode-btn" data-mode="month">3. 本月數量統計</button>
+      </div>
+
+      <div id="customRangeBar" class="custom-range-bar">
+        <span style="font-weight:800;font-size:14px;">開始：</span>
+        <input id="statStartDate" type="date" />
+        <input id="statStartTime" type="time" value="00:00" />
+        <span style="font-weight:800;font-size:14px;margin-left:6px;">結束：</span>
+        <input id="statEndDate" type="date" />
+        <input id="statEndTime" type="time" value="23:59" />
+        <button id="btnRunCustomStats" class="btn-primary">開始統計</button>
+      </div>
+
+      <div id="statsRangeLabel" class="range-caption">統計範圍：--</div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">便當總數量（不含單點）</div>
+          <div id="statBentoTotal" class="kpi-val">0</div>
+          <div class="kpi-sub">僅統計分類為「便當」的數量</div>
+        </div>
+        <div class="kpi-card money">
+          <div class="kpi-label">金額總和</div>
+          <div id="statAmountTotal" class="kpi-val">$0</div>
+          <div class="kpi-sub">包含便當、主菜單點與配菜單點</div>
+        </div>
+        <div class="kpi-card count">
+          <div class="kpi-label">已出單統計筆數</div>
+          <div id="statOrderCount" class="kpi-val">0</div>
+          <div id="statSkippedHint" class="kpi-sub">依「出單時間」篩選</div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-head">
+          <h3>所有品項統計（便當與單點之和）</h3>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>統計歸類名稱</th>
+              <th class="num" style="width:120px;">合計數量</th>
+              <th>便當 / 單點明細</th>
+              <th class="num" style="width:130px;">金額小計</th>
+            </tr>
+          </thead>
+          <tbody id="statsBreakdownBody">
+            <tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;">目前時段尚無符合的已出單資料</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 4. 系統設定畫面 ==================== -->
+  <section id="view-settings" class="view">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-back" data-nav="view-home">← 主選單</button>
+        <div class="brand-title"><span class="brand-dot"></span>系統設定</div>
+      </div>
+      <div class="topbar-right">
+        <button id="btnLogoutSettings" class="btn-top-ghost">鎖定並登出</button>
+      </div>
+    </header>
+
+    <div class="settings-body">
+      <div id="settingsTabs" class="pill-tabs">
+        <button class="pill-tab active" data-stab="tab-products">商品資料設定</button>
+        <button class="pill-tab" data-stab="tab-system">門市連線 / RawBT / 密碼</button>
+      </div>
+
+      <!-- 商品設定分頁 -->
+      <div id="tab-products" class="settings-section active">
+        <div class="panel-card">
+          <div class="panel-head" style="flex-wrap:wrap;gap:10px;">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <h3>商品列表</h3>
+              <span id="prodSummaryHint" style="font-size:13px;color:var(--muted);font-weight:700;"></span>
+            </div>
+            <button id="btnAddProduct" class="btn-primary">＋ 新增商品</button>
+          </div>
+
+          <div id="prodFilterChips" class="pill-tabs" style="margin-bottom:12px;">
+            <button class="pill-tab active" data-pcat="全部">全部</button>
+            <button class="pill-tab" data-pcat="便當">便當</button>
+            <button class="pill-tab" data-pcat="主菜單點">主菜單點</button>
+            <button class="pill-tab" data-pcat="配菜單點">配菜單點</button>
+          </div>
+
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:92px;">分類</th>
+                  <th>商品名稱</th>
+                  <th class="num" style="width:90px;">售價</th>
+                  <th>統計歸類名稱</th>
+                  <th class="num" style="width:70px;">排序</th>
+                  <th style="width:70px;">狀態</th>
+                  <th style="width:140px;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="prodTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 門市連線 / RawBT / 密碼分頁 -->
+      <div id="tab-system" class="settings-section">
+        <div class="panel-card">
+          <div class="panel-head"><h3>門市與 API 連線設定</h3></div>
+          <div class="form-grid">
+            <div class="form-field">
+              <label>門市店名（印在單據最上方）</label>
+              <input id="cfgShopName" type="text" placeholder="挲草小廚" />
+            </div>
+            <div class="form-field">
+              <label>API 金鑰（API_SECRET_TOKEN）</label>
+              <div style="display:flex;gap:8px;">
+                <input id="cfgToken" type="password" style="flex:1;" placeholder="填入 Apps Script 的金鑰" />
+                <button id="btnToggleToken" class="btn-sm" style="background:#F1F5F9;border:1px solid var(--border);">顯示</button>
+              </div>
+            </div>
+            <div class="form-field full">
+              <label>Google Apps Script API 網址</label>
+              <input id="cfgApiUrl" type="url" placeholder="https://script.google.com/macros/s/....../exec" />
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
+            <button id="btnSaveConfig" class="btn-primary">儲存並重新連線</button>
+            <button id="btnTestPrint" class="btn-yellow">測試 RawBT 出單列印</button>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-head"><h3>修改 4 位數管理員密碼</h3></div>
+          <div class="form-grid">
+            <div class="form-field">
+              <label>目前密碼</label>
+              <input id="pinOld" type="password" inputmode="numeric" maxlength="4" placeholder="預設 1234" />
+            </div>
+            <div class="form-field">
+              <label>新密碼（4 位數字）</label>
+              <input id="pinNew" type="password" inputmode="numeric" maxlength="4" placeholder="例如 5678" />
+            </div>
+            <div class="form-field">
+              <label>再次輸入新密碼</label>
+              <input id="pinNewConfirm" type="password" inputmode="numeric" maxlength="4" placeholder="再輸入一次" />
+            </div>
+          </div>
+          <div style="margin-top:14px;">
+            <button id="btnChangePin" class="btn-primary">儲存新密碼</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== Modal：更改金額 ==================== -->
+  <div id="priceModal" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 class="modal-title">更改單價金額（加價升級）</h3>
+      <div style="font-size:15px;font-weight:700;color:var(--muted);">
+        品項：<span id="pmItemName" style="color:var(--text);"></span> | 
+        原價：$<span id="pmOrigPrice"></span> | 
+        數量：<span id="pmQty"></span>
+      </div>
+      <div class="pm-display">
+        <span style="font-size:15px;font-weight:800;color:#713F12;">新單價 $</span>
+        <span id="pmPriceDisplay" class="pm-price-val">0</span>
+      </div>
+      <div style="text-align:right;font-size:14px;font-weight:800;color:var(--teal-dark);" id="pmSubtotal">此列小計：$0</div>
+      <div id="pmQuickBtns" class="pm-quick">
+        <button class="pm-qbtn" data-add="5">+5</button>
+        <button class="pm-qbtn" data-add="10">+10</button>
+        <button class="pm-qbtn" data-add="15">+15</button>
+        <button class="pm-qbtn" data-add="20">+20</button>
+        <button class="pm-qbtn" data-add="30">+30</button>
+        <button class="pm-qbtn" data-add="reset" style="background:var(--yellow-soft);color:#713F12;">原價</button>
+      </div>
+      <div id="pmNumpad" class="pm-numpad">
+        <button class="pk-btn" data-pn="1">1</button>
+        <button class="pk-btn" data-pn="2">2</button>
+        <button class="pk-btn" data-pn="3">3</button>
+        <button class="pk-btn" data-pn="4">4</button>
+        <button class="pk-btn" data-pn="5">5</button>
+        <button class="pk-btn" data-pn="6">6</button>
+        <button class="pk-btn" data-pn="7">7</button>
+        <button class="pk-btn" data-pn="8">8</button>
+        <button class="pk-btn" data-pn="9">9</button>
+        <button class="pk-btn fn" data-pn="clear">歸零</button>
+        <button class="pk-btn" data-pn="0">0</button>
+        <button class="pk-btn fn" data-pn="back">退格</button>
+      </div>
+      <div class="modal-actions">
+        <button id="btnPmCancel" class="btn-sm" style="height:48px;background:#F1F5F9;font-size:16px;">取消</button>
+        <button id="btnPmConfirm" class="btn-primary" style="height:48px;font-size:16px;">確定更改</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal：新增/編輯商品 ==================== -->
+  <div id="prodModal" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 id="prodModalTitle" class="modal-title">新增商品</h3>
+      <input id="pfId" type="hidden" />
+      <div class="form-grid">
+        <div class="form-field">
+          <label>分類</label>
+          <select id="pfCat">
+            <option value="便當">便當</option>
+            <option value="主菜單點">主菜單點</option>
+            <option value="配菜單點">配菜單點</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>售價（元）</label>
+          <input id="pfPrice" type="number" min="0" step="1" placeholder="110" />
+        </div>
+        <div class="form-field full">
+          <label>商品名稱</label>
+          <input id="pfName" type="text" placeholder="例如：排骨便當 / 單點排骨" />
+        </div>
+        <div class="form-field full">
+          <label>統計歸類名稱（便當＋單點加總用）</label>
+          <input id="pfStatGroup" type="text" placeholder="例如：排骨（留白則以商品名稱獨立統計）" />
+          <div class="form-hint">把「排骨便當」和「單點排骨」都填 <b>排骨</b>，統計查詢就會自動合併加總，且單點不會算進便當總數。</div>
+        </div>
+        <div class="form-field">
+          <label>排序（小到大排 4×6 格）</label>
+          <input id="pfSort" type="number" min="1" step="1" value="1" />
+        </div>
+        <div class="form-field" style="justify-content:center;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:18px;">
+            <input id="pfActive" type="checkbox" checked style="width:22px;height:22px;" />
+            啟用顯示在點餐畫面
+          </label>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btnPfCancel" class="btn-sm" style="height:48px;background:#F1F5F9;font-size:16px;">取消</button>
+        <button id="btnPfSave" class="btn-primary" style="height:48px;font-size:16px;">儲存商品</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastEl" class="toast"></div>
+
+  <script>
+    // =====================================================
+    // 全域狀態與設定
+    // =====================================================
+    const CONFIG_KEY = 'sociao_pos_v2_config';
+    let config = loadConfig();
+    let products = [];
+    let orders = [];         // 一般訂單（待處理＋今日）
+    let allHistoryOrders = []; // 統計用全歷史訂單
+    let isAdminUnlocked = false;
+    let pinBuffer = '';
+
+    // 點餐狀態
+    let currentCat = '便當';
+    let gridPage = 0;
+    let cart = []; // [{ key, id, name, category, statGroup, qty, unitPrice, origPrice, isCustomPrice }]
+    let selectedCartKey = null;
+    let qtyFresh = true;
+    let submittingOrder = false;
+
+    // 訂單管理狀態
+    let manageFilter = 'pending';
+    let refreshTimer = null;
+
+    // 統計狀態
+    let statsMode = 'today';
+    let lastStatsReport = null;
+
+    // 改價彈窗狀態
+    let pmPriceBuf = '0';
+    let pmFresh = true;
+
+    // 商品設定篩選
+    let prodFilterCat = '全部';
+
+    // =====================================================
+    // 工具函式
+    // =====================================================
+    function loadConfig() {
+      try {
+        const saved = localStorage.getItem(CONFIG_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          return {
+            shopName: parsed.shopName || '挲草小廚',
+            apiUrl: parsed.apiUrl || '',
+            token: parsed.token || ''
+          };
         }
-      }
-      if (current !== '') {
-        drawQueue.push({ type: 'text', text: current, ...style });
-        totalHeight += style.lineHeight;
-      }
-    });
-
-    totalHeight += padding;
-    canvas.width = width;
-    canvas.height = totalHeight;
-
-    // 繪製白底黑字
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, width, totalHeight);
-    ctx.fillStyle = '#000000';
-    ctx.textBaseline = 'top';
-
-    let y = padding;
-    drawQueue.forEach(item => {
-      if (item.type === 'divider') {
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 3;
-        ctx.setLineDash([8, 6]);
-        ctx.beginPath();
-        ctx.moveTo(padding, y + item.lineHeight / 2);
-        ctx.lineTo(width - padding, y + item.lineHeight / 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      } else if (item.type === 'text') {
-        ctx.font = item.font;
-        ctx.textAlign = item.align;
-        const x = item.align === 'center' ? width / 2 : padding;
-        ctx.fillText(item.text, x, y);
-      }
-      y += item.lineHeight;
-    });
-
-    const dataUrl = canvas.toDataURL('image/png');
-    window.location.href = `rawbt:${dataUrl}`;
-  }
-
-  // 把英文日期時間轉成簡潔格式（如 2026-12-17）
-  function cleanDate(val) {
-    if (!val) return '';
-    const d = new Date(val);
-    if (!isNaN(d.getTime()) && String(val).includes('GMT')) {
-      const yyyy = d.getFullYear();
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const dd = String(d.getDate()).padStart(2, '0');
-      return `${yyyy}-${mm}-${dd}`;
-    }
-    return String(val);
-  }
-
-  // 把英文時間轉成簡潔格式（如 19:00）
-  function cleanTime(val) {
-    if (!val) return '';
-    const d = new Date(val);
-    if (!isNaN(d.getTime()) && String(val).includes('GMT')) {
-      const hh = String(d.getHours()).padStart(2, '0');
-      const mi = String(d.getMinutes()).padStart(2, '0');
-      return `${hh}:${mi}`;
-    }
-    return String(val);
-  }
-
-  function formatReceiptText(order) {
-    const dateStr = cleanDate(order.date);
-    const timeStr = cleanTime(order.time);
-    const lines = [
-      config.shopName || '',
-      '----------',
-      `單號: #${order.rowId}`,
-      `時間: ${dateStr} ${timeStr}`,
-      `顧客: ${order.customer}`,
-      '----------',
-      '【餐點明細】',
-      order.items || '',
-      '----------'
-    ];
-
-    if (order.note) {
-      lines.push(`★ 備註: ${order.note}`);
-      lines.push('----------');
+        // 自動嘗試讀取舊版設定
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          try {
+            const obj = JSON.parse(localStorage.getItem(k));
+            if (obj && typeof obj === 'object' && obj.apiUrl && obj.token) {
+              const migrated = {
+                shopName: obj.shopName || '挲草小廚',
+                apiUrl: obj.apiUrl,
+                token: obj.token
+              };
+              localStorage.setItem(CONFIG_KEY, JSON.stringify(migrated));
+              return migrated;
+            }
+          } catch (_) {}
+        }
+      } catch (_) {}
+      return { shopName: '挲草小廚', apiUrl: '', token: '' };
     }
 
-    lines.push('', ''); // 底部少量留白
-    return lines.join('\n');
-  }
+    function saveConfigToStorage() {
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+      document.getElementById('homeShopName').textContent = config.shopName || '挲草小廚';
+    }
 
-  async function markOrderPrinted(rowId) {
-    try {
-      const res = await fetch(config.apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          token: config.token,
-          action: 'markPrinted',
-          rowId: rowId
-        })
-      });
-      const data = await res.json();
-      if (data.ok) {
-        const target = allOrders.find(o => o.rowId === rowId);
-        if (target) target.status = '已出單';
+    function esc(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+
+    function formatDate(d) {
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    }
+
+    function formatTime(d) {
+      return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }
+
+    function formatDateTime(d) {
+      return `${formatDate(d)} ${formatTime(d)}:${pad2(d.getSeconds())}`;
+    }
+
+    function parseDateTimeMs(str) {
+      if (!str) return NaN;
+      const m = String(str).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+      if (m) {
+        return new Date(
+          Number(m[1]),
+          Number(m[2]) - 1,
+          Number(m[3]),
+          Number(m[4] || 0),
+          Number(m[5] || 0),
+          Number(m[6] || 0)
+        ).getTime();
+      }
+      const d = new Date(str);
+      return d.getTime();
+    }
+
+    function cleanDisplayDate(val) {
+      if (!val) return '';
+      const s = String(val);
+      if (s.includes('GMT')) {
+        const d = new Date(s);
+        if (!isNaN(d.getTime())) return formatDate(d);
+      }
+      return s;
+    }
+
+    function cleanDisplayTime(val) {
+      if (!val) return '';
+      const s = String(val);
+      if (s.includes('GMT')) {
+        const d = new Date(s);
+        if (!isNaN(d.getTime())) return formatTime(d);
+      }
+      return s;
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toastEl');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function setConnStatus(state, text) {
+      const dot = document.getElementById('homeConnDot');
+      dot.className = 'conn-dot ' + state;
+      document.getElementById('homeConnText').textContent = text;
+    }
+
+    function updateClocks() {
+      const nowStr = formatDateTime(new Date());
+      const hmStr = nowStr.slice(5); // MM-DD HH:mm:ss
+      document.getElementById('homeClock').textContent = hmStr;
+      document.getElementById('orderTopClock').textContent = hmStr;
+      document.getElementById('orderLiveClock').textContent = nowStr;
+    }
+
+    // =====================================================
+    // 畫面切換
+    // =====================================================
+    function showView(viewId) {
+      if (viewId === 'view-settings' && !isAdminUnlocked) {
+        toast('請先在右側輸入 4 位數密碼登入');
+        return;
+      }
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById(viewId).classList.add('active');
+
+      if (viewId === 'view-order') {
+        renderProductGrid();
+        renderCart();
+      } else if (viewId === 'view-manage') {
         renderOrders();
-      } else {
-        alert('更新狀態失敗：' + (data.error || '未知錯誤'));
+        fetchOrders(false);
+      } else if (viewId === 'view-stats') {
+        initCustomDatesIfEmpty();
+        loadStatsAndRender();
+      } else if (viewId === 'view-settings') {
+        renderProductTable();
+        fillConfigForm();
       }
-    } catch (err) {
-      alert('無法連線至伺服器更新狀態');
-      console.error(err);
-    }
-  }
-
-  // 現場點餐功能
-  function openNewOrderModal() {
-    document.getElementById('newCustomer').value = '現場客人';
-    document.getElementById('newItems').value = '';
-    document.getElementById('newNote').value = '';
-    document.getElementById('newOrderModal').classList.add('show');
-  }
-
-  async function submitNewOrder(autoPrint) {
-    const customer = document.getElementById('newCustomer').value.trim() || '現場客人';
-    const items = document.getElementById('newItems').value.trim();
-    const note = document.getElementById('newNote').value.trim();
-
-    if (!items) {
-      alert('請輸入餐點品項！');
-      return;
     }
 
-    closeModal('newOrderModal');
-    setConnStatus(true, '正在送出訂單...');
+    // =====================================================
+    // API 連線函式
+    // =====================================================
+    async function apiGet(params) {
+      if (!config.apiUrl || !config.token) {
+        throw new Error('尚未設定 API 網址或金鑰，請先進入「4. 系統設定」完成設定');
+      }
+      const qs = new URLSearchParams({ ...params, token: config.token }).toString();
+      const sep = config.apiUrl.includes('?') ? '&' : '?';
+      const res = await fetch(`${config.apiUrl}${sep}${qs}`);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || '讀取失敗');
+      return data;
+    }
 
-    try {
+    async function apiPost(payload) {
+      if (!config.apiUrl || !config.token) {
+        throw new Error('尚未設定 API 網址或金鑰，請先進入「4. 系統設定」完成設定');
+      }
       const res = await fetch(config.apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          token: config.token,
-          action: 'createOrder',
-          customer: customer,
-          items: items,
-          note: note,
-          printed: autoPrint
-        })
+        body: JSON.stringify({ ...payload, token: config.token })
       });
       const data = await res.json();
-      if (data.ok) {
-        if (autoPrint) {
-          sendToRawBT(formatReceiptText({
-            rowId: data.rowId,
-            date: data.date,
-            time: data.time,
-            customer: customer,
-            items: items,
-            note: note
-          }));
-        }
-        await fetchOrders(true);
-      } else {
-        alert('新增訂單失敗：' + (data.error || '未知錯誤'));
-      }
-    } catch (err) {
-      alert('送出訂單時發生網路錯誤');
-      console.error(err);
+      if (!data.ok) throw new Error(data.error || '操作失敗');
+      return data;
     }
-  }
 
-  // 設定視窗功能
-  function openSettingsModal() {
-    document.getElementById('cfgShopName').value = config.shopName;
-    document.getElementById('cfgApiUrl').value = config.apiUrl;
-    document.getElementById('cfgToken').value = config.token;
-    document.getElementById('cfgPaperWidth').value = String(config.paperWidth);
-    document.getElementById('cfgInterval').value = config.pollInterval;
-    document.getElementById('settingsModal').classList.add('show');
-  }
+    async function bootstrapData() {
+      if (!config.apiUrl || !config.token) {
+        setConnStatus('warn', '尚未設定連線');
+        return;
+      }
+      setConnStatus('warn', '同步中...');
+      try {
+        const data = await apiGet({ action: 'bootstrap' });
+        products = Array.isArray(data.products) ? data.products : [];
+        orders = Array.isArray(data.orders) ? data.orders : [];
+        setConnStatus('ok', '已連線');
+        updatePendingBadge();
+        renderProductGrid();
+        renderOrders();
+        renderProductTable();
+      } catch (err) {
+        setConnStatus('err', '連線異常');
+        console.error(err);
+      }
+    }
 
-  function saveSettings() {
-    config.shopName = document.getElementById('cfgShopName').value.trim() || DEFAULT_CONFIG.shopName;
-    config.apiUrl = document.getElementById('cfgApiUrl').value.trim();
-    config.token = document.getElementById('cfgToken').value.trim();
-    config.paperWidth = Number(document.getElementById('cfgPaperWidth').value) || 32;
-    config.pollInterval = Math.max(5, Number(document.getElementById('cfgInterval').value) || 10);
+    async function fetchOrders(showToast) {
+      if (!config.apiUrl || !config.token) return;
+      try {
+        const data = await apiGet({ action: 'orders' });
+        orders = Array.isArray(data.orders) ? data.orders : [];
+        setConnStatus('ok', '已連線');
+        updatePendingBadge();
+        renderOrders();
+        if (showToast) toast('訂單已更新');
+      } catch (err) {
+        setConnStatus('err', '連線異常');
+        if (showToast) toast('更新失敗：' + err.message);
+      }
+    }
 
-    localStorage.setItem('pos_config', JSON.stringify(config));
-    document.getElementById('shopTitleDisplay').textContent = '🍱 ' + config.shopName;
-    closeModal('settingsModal');
-    startPolling();
-    fetchOrders(true);
-  }
+    function updatePendingBadge() {
+      const count = orders.filter(o => o.status === '待處理').length;
+      const badge = document.getElementById('homePendingBadge');
+      if (count > 0) {
+        badge.textContent = `待處理 ${count}`;
+        badge.style.display = 'inline-block';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
 
-  function saveAutoPrintSetting() {
-    config.autoPrint = document.getElementById('autoPrintToggle').checked;
-    localStorage.setItem('pos_config', JSON.stringify(config));
-  }
+    // =====================================================
+    // 主選單密碼登入
+    // =====================================================
+    function renderPinDisplay(isErr) {
+      const el = document.getElementById('pinDisplay');
+      const dots = [];
+      for (let i = 0; i < 4; i++) dots.push(i < pinBuffer.length ? '●' : '－');
+      el.textContent = dots.join(' ');
+      el.classList.toggle('error', !!isErr);
+    }
 
-  function testRawBT() {
-    const testOrder = {
-      rowId: 'TEST',
-      date: new Date().toLocaleDateString('zh-TW'),
-      time: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }),
-      customer: 'RawBT 出單機測試',
-      items: '測試招牌便當 x1\n測試紅茶 x1',
-      note: '若看到此單據代表出單機連線成功！'
-    };
-    sendToRawBT(formatReceiptText(testOrder));
-  }
+    function setAdminState(unlocked) {
+      isAdminUnlocked = unlocked;
+      document.getElementById('pinLockedBox').style.display = unlocked ? 'none' : 'block';
+      document.getElementById('pinUnlockedBox').classList.toggle('show', unlocked);
+      document.getElementById('homeLockBadge').textContent = unlocked ? '已解鎖' : '需登入';
+      document.getElementById('homeLockBadge').style.background = unlocked ? 'var(--teal-soft)' : 'var(--yellow-soft)';
+      document.getElementById('homeLockBadge').style.color = unlocked ? 'var(--teal-dark)' : 'var(--yellow-dark)';
+      if (!unlocked) {
+        pinBuffer = '';
+        renderPinDisplay(false);
+        document.getElementById('pinMsg').textContent = '';
+      }
+    }
 
-  function closeModal(id) {
-    document.getElementById(id).classList.remove('show');
-  }
+    async function attemptLogin() {
+      const msgEl = document.getElementById('pinMsg');
+      if (pinBuffer.length !== 4) {
+        msgEl.textContent = '請輸入完整的 4 位數密碼';
+        renderPinDisplay(true);
+        return;
+      }
+      msgEl.textContent = '驗證中...';
+      try {
+        let valid = false;
+        if (!config.apiUrl || !config.token) {
+          // 尚未設定 API 連線前，允許使用預設密碼 1234 進入設定頁面填入網址
+          valid = (pinBuffer === '1234');
+        } else {
+          const data = await apiPost({ action: 'verifyPin', pin: pinBuffer });
+          valid = !!data.valid;
+        }
+        if (valid) {
+          setAdminState(true);
+          showView('view-settings');
+        } else {
+          pinBuffer = '';
+          renderPinDisplay(true);
+          msgEl.textContent = '密碼錯誤，請重新輸入';
+        }
+      } catch (err) {
+        msgEl.textContent = '無法驗證：' + err.message;
+        renderPinDisplay(true);
+      }
+    }
 
-  function escapeHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+    // =====================================================
+    // 1. 點餐系統
+    // =====================================================
+    function getCategoryProducts(cat) {
+      return products
+        .filter(p => p.active !== false && p.category === cat)
+        .sort((a, b) => a.sortOrder - b.sortOrder);
+    }
 
-  init();
-</script>
+    function renderProductGrid() {
+      const grid = document.getElementById('productGrid');
+      const list = getCategoryProducts(currentCat);
+      const pageSize = 24;
+      const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+      if (gridPage >= totalPages) gridPage = totalPages - 1;
+      if (gridPage < 0) gridPage = 0;
+
+      const slice = list.slice(gridPage * pageSize, (gridPage + 1) * pageSize);
+      const catCls = currentCat === '便當' ? 'cat-bento' : (currentCat === '主菜單點' ? 'cat-main' : 'cat-side');
+
+      let html = '';
+      for (let i = 0; i < pageSize; i++) {
+        const p = slice[i];
+        if (p) {
+          html += `<button class="prod-btn ${catCls}" data-pid="${esc(p.id)}">
+            <div class="p-name">${esc(p.name)}</div>
+            <div class="p-price">$${p.price}</div>
+          </button>`;
+        } else {
+          html += `<button class="prod-btn empty" disabled></button>`;
+        }
+      }
+      grid.innerHTML = html;
+
+      const pager = document.getElementById('gridPager');
+      pager.classList.toggle('show', totalPages > 1);
+      document.getElementById('pageInfo').textContent = `${gridPage + 1} / ${totalPages}`;
+      document.getElementById('btnPrevPage').disabled = (gridPage === 0);
+      document.getElementById('btnNextPage').disabled = (gridPage >= totalPages - 1);
+    }
+
+    function addProductToCart(productId) {
+      const p = products.find(item => item.id === productId);
+      if (!p) return;
+
+      // 優先加到同商品且「未改價」的列；已改價的列保留獨立避免誤混
+      const existing = cart.find(c => c.id === p.id && !c.isCustomPrice);
+      if (existing) {
+        existing.qty += 1;
+        selectedCartKey = existing.key;
+      } else {
+        const key = 'C' + Date.now() + Math.floor(Math.random() * 1000);
+        cart.push({
+          key,
+          id: p.id,
+          name: p.name,
+          category: p.category,
+          statGroup: (p.statGroup || '').trim() || p.name,
+          qty: 1,
+          unitPrice: p.price,
+          origPrice: p.price,
+          isCustomPrice: false
+        });
+        selectedCartKey = key;
+      }
+      qtyFresh = true;
+      renderCart();
+    }
+
+    function renderCart() {
+      const body = document.getElementById('cartBody');
+      if (cart.length === 0) {
+        body.innerHTML = '<tr><td colspan="4" class="cart-empty">請點選右側商品加入餐點</td></tr>';
+        document.getElementById('cartBentoCount').textContent = '便當 0 個';
+        document.getElementById('cartTotal').textContent = '合計 $0';
+        return;
+      }
+
+      let bentoQty = 0;
+      let total = 0;
+      body.innerHTML = cart.map(item => {
+        const sub = item.qty * item.unitPrice;
+        total += sub;
+        if (item.category === '便當') bentoQty += item.qty;
+        const sel = item.key === selectedCartKey ? 'selected' : '';
+        const tag = item.isCustomPrice ? '<span class="custom-tag">改價</span>' : '';
+        return `<tr class="cart-row ${sel}" data-ckey="${esc(item.key)}">
+          <td>${esc(item.name)}${tag}</td>
+          <td class="ctr" style="font-size:17px;">${item.qty}</td>
+          <td class="num">$${item.unitPrice}</td>
+          <td class="num" style="color:var(--teal-dark);">$${sub}</td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('cartBentoCount').textContent = `便當 ${bentoQty} 個`;
+      document.getElementById('cartTotal').textContent = `合計 $${total}`;
+    }
+
+    function handleOrderNumpad(val) {
+      if (!selectedCartKey) {
+        if (cart.length > 0) selectedCartKey = cart[cart.length - 1].key;
+        else { toast('請先點選一個品項'); return; }
+      }
+      const idx = cart.findIndex(c => c.key === selectedCartKey);
+      if (idx === -1) return;
+      const item = cart[idx];
+
+      if (val === 'remove') {
+        cart.splice(idx, 1);
+        selectedCartKey = cart.length ? cart[Math.min(idx, cart.length - 1)].key : null;
+        qtyFresh = true;
+        renderCart();
+        return;
+      }
+
+      if (val === 'back') {
+        const s = String(item.qty);
+        if (s.length <= 1) {
+          item.qty = 1;
+          qtyFresh = true;
+        } else {
+          item.qty = Math.max(1, Number(s.slice(0, -1)) || 1);
+        }
+        renderCart();
+        return;
+      }
+
+      // 數字鍵 0-9
+      if (qtyFresh) {
+        if (val === '0') {
+          toast('數量不可為 0，要移除請按「刪除此項」');
+          return;
+        }
+        item.qty = Number(val);
+        qtyFresh = false;
+      } else {
+        const nextStr = String(item.qty) + val;
+        if (nextStr.length > 4) return;
+        item.qty = Math.max(1, Number(nextStr));
+      }
+      renderCart();
+    }
+
+    function openPriceModal() {
+      if (!selectedCartKey) {
+        if (cart.length > 0) selectedCartKey = cart[cart.length - 1].key;
+        else { toast('請先點選要改價的品項'); return; }
+      }
+      const item = cart.find(c => c.key === selectedCartKey);
+      if (!item) return;
+
+      document.getElementById('pmItemName').textContent = item.name;
+      document.getElementById('pmOrigPrice').textContent = item.origPrice;
+      document.getElementById('pmQty').textContent = item.qty;
+      pmPriceBuf = String(item.unitPrice);
+      pmFresh = true;
+      updatePriceModalDisplay(item);
+      document.getElementById('priceModal').classList.add('show');
+    }
+
+    function updatePriceModalDisplay(item) {
+      const target = item || cart.find(c => c.key === selectedCartKey);
+      const val = Number(pmPriceBuf) || 0;
+      document.getElementById('pmPriceDisplay').textContent = val;
+      if (target) {
+        document.getElementById('pmSubtotal').textContent = `此列小計：$${val} × ${target.qty} = $${val * target.qty}`;
+      }
+    }
+
+    async function submitPosOrder() {
+      if (submittingOrder) return;
+      if (cart.length === 0) {
+        toast('請先點選餐點品項');
+        return;
+      }
+      if (!config.apiUrl || !config.token) {
+        toast('尚未設定 API 連線，請先進入「4. 系統設定」');
+        return;
+      }
+
+      const btn = document.getElementById('btnSubmitOrder');
+      submittingOrder = true;
+      btn.disabled = true;
+      btn.textContent = '送出與寫入中...';
+
+      try {
+        const now = new Date();
+        const payloadOrder = {
+          date: formatDate(now),
+          time: document.getElementById('custTime').value.trim(),
+          customer: document.getElementById('custName').value.trim() || '現場客',
+          phone: document.getElementById('custPhone').value.trim(),
+          address: document.getElementById('custAddress').value.trim(),
+          note: document.getElementById('custNote').value.trim(),
+          items: cart.map(it => ({
+            id: it.id,
+            name: it.name,
+            category: it.category,
+            statGroup: it.statGroup,
+            qty: it.qty,
+            unitPrice: it.unitPrice,
+            origPrice: it.origPrice,
+            isCustomPrice: it.isCustomPrice
+          }))
+        };
+
+        const data = await apiPost({ action: 'createOrder', order: payloadOrder });
+        const createdOrder = data.order;
+        orders.unshift(createdOrder);
+        updatePendingBadge();
+
+        // 清空點餐欄位，避免重複送單
+        cart = [];
+        selectedCartKey = null;
+        qtyFresh = true;
+        document.getElementById('custName').value = '';
+        document.getElementById('custTime').value = '';
+        document.getElementById('custPhone').value = '';
+        document.getElementById('custAddress').value = '';
+        document.getElementById('custNote').value = '';
+        renderCart();
+
+        toast(`單號 #${createdOrder.rowId} 已寫入並送出列印！`);
+        sendReceiptCanvasToRawBT(createdOrder);
+      } catch (err) {
+        alert('送出失敗（訂單已保留）：\n' + err.message);
+      } finally {
+        submittingOrder = false;
+        btn.disabled = false;
+        btn.textContent = '送出並出單列印';
+      }
+    }
+
+    // =====================================================
+    // 2. 訂單管理
+    // =====================================================
+    function renderOrders() {
+      const pending = orders.filter(o => o.status === '待處理');
+      const printed = orders.filter(o => o.status === '已出單');
+
+      document.querySelector('[data-filter="pending"]').textContent = `待處理 (${pending.length})`;
+      document.querySelector('[data-filter="printed"]').textContent = `已出單 (${printed.length})`;
+      document.querySelector('[data-filter="all"]').textContent = `全部 (${orders.length})`;
+
+      const list = manageFilter === 'pending' ? pending : (manageFilter === 'printed' ? printed : orders);
+      const grid = document.getElementById('ordersGrid');
+
+      if (list.length === 0) {
+        grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:48px 16px;font-size:17px;font-weight:700;">目前沒有符合條件的訂單</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(o => {
+        const isPending = (o.status === '待處理');
+        const dateClean = cleanDisplayDate(o.date);
+        const timeClean = cleanDisplayTime(o.time);
+        const itemsDisplay = (o.structuredItems && o.structuredItems.length > 0)
+          ? o.structuredItems.map(it => `${it.name} x${it.qty}${it.isCustomPrice ? `(改$${it.unitPrice})` : ''}`).join('\n')
+          : (o.items || '');
+
+        return `<div class="o-card ${isPending ? 'pending' : 'printed'}">
+          <div class="o-head">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="o-id">#${o.rowId}</span>
+              <span class="o-status ${isPending ? 'pending' : 'printed'}">${esc(o.status)}</span>
+            </div>
+            <span class="o-time">${esc(timeClean || '現場立即')}</span>
+          </div>
+          <div class="o-cust">${esc(o.customer || '未註明客戶')}</div>
+          <div class="o-meta">
+            日期：${esc(dateClean)}
+            ${o.phone ? `<br>電話：${esc(o.phone)}` : ''}
+            ${o.address ? `<br>地址：${esc(o.address)}` : ''}
+          </div>
+          <div class="o-items">${esc(itemsDisplay)}</div>
+          ${o.note ? `<div class="o-note">★ 備註：${esc(o.note)}</div>` : ''}
+          <div class="o-foot">
+            <span>${o.printedAt ? `出單：${esc(o.printedAt)}` : '尚未出單'}</span>
+            ${o.total != null ? `<span class="o-total">$${o.total}</span>` : ''}
+          </div>
+          <div class="o-actions">
+            <button class="${isPending ? 'btn-print-main' : 'btn-print-re'}" data-oact="print" data-rid="${o.rowId}">
+              ${isPending ? '出單列印' : '補印單據'}
+            </button>
+            <button class="btn-cancel-o" data-oact="cancel" data-rid="${o.rowId}">取消</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function handlePrintOrder(rowId) {
+      const order = orders.find(o => o.rowId === rowId);
+      if (!order) return;
+
+      const wasPending = (order.status !== '已出單');
+      if (wasPending) {
+        try {
+          const data = await apiPost({ action: 'markPrinted', rowId });
+          order.status = '已出單';
+          order.printedAt = data.printedAt || formatDateTime(new Date());
+          updatePendingBadge();
+          renderOrders();
+        } catch (err) {
+          alert('更新出單狀態失敗：' + err.message);
+          return;
+        }
+      }
+      sendReceiptCanvasToRawBT(order);
+    }
+
+    async function handleCancelOrder(rowId) {
+      const order = orders.find(o => o.rowId === rowId);
+      if (!order) return;
+      if (!confirm(`確定要取消 #${rowId}（${order.customer}）這筆訂單嗎？`)) return;
+      try {
+        await apiPost({ action: 'cancelOrder', rowId });
+        orders = orders.filter(o => o.rowId !== rowId);
+        updatePendingBadge();
+        renderOrders();
+        toast(`已取消 #${rowId}`);
+      } catch (err) {
+        alert('取消失敗：' + err.message);
+      }
+    }
+
+    // =====================================================
+    // 3. 統計查詢（依「出單時間 printedAt」篩選）
+    // =====================================================
+    function initCustomDatesIfEmpty() {
+      const today = formatDate(new Date());
+      if (!document.getElementById('statStartDate').value) document.getElementById('statStartDate').value = today;
+      if (!document.getElementById('statEndDate').value) document.getElementById('statEndDate').value = today;
+    }
+
+    async function loadStatsAndRender() {
+      if (!config.apiUrl || !config.token) {
+        toast('尚未設定 API 連線');
+        return;
+      }
+      document.getElementById('statsRangeLabel').textContent = '載入訂單資料並計算中...';
+      try {
+        const data = await apiGet({ action: 'orders', all: '1' });
+        allHistoryOrders = Array.isArray(data.orders) ? data.orders : [];
+        computeAndRenderStats();
+      } catch (err) {
+        document.getElementById('statsRangeLabel').textContent = '讀取失敗：' + err.message;
+      }
+    }
+
+    function computeAndRenderStats() {
+      const now = new Date();
+      let startMs, endMs, modeLabel, rangeStr;
+
+      if (statsMode === 'today') {
+        const startD = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+        startMs = startD.getTime();
+        endMs = now.getTime();
+        modeLabel = '本日數量統計';
+        rangeStr = `${formatDateTime(startD)} ～ ${formatDateTime(now)}`;
+      } else if (statsMode === 'month') {
+        const startD = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
+        startMs = startD.getTime();
+        endMs = now.getTime();
+        modeLabel = '本月數量統計';
+        rangeStr = `${formatDateTime(startD)} ～ ${formatDateTime(now)}`;
+      } else {
+        const sd = document.getElementById('statStartDate').value;
+        const st = document.getElementById('statStartTime').value || '00:00';
+        const ed = document.getElementById('statEndDate').value;
+        const et = document.getElementById('statEndTime').value || '23:59';
+        startMs = parseDateTimeMs(`${sd} ${st}:00`);
+        endMs = parseDateTimeMs(`${ed} ${et}:59`);
+        if (isNaN(startMs) || isNaN(endMs) || startMs > endMs) {
+          document.getElementById('statsRangeLabel').textContent = '自選時間範圍無效，請檢查起訖日期與時間';
+          return;
+        }
+        modeLabel = '自選時間統計';
+        rangeStr = `${sd} ${st}:00 ～ ${ed} ${et}:59`;
+      }
+
+      let totalBentoQty = 0;
+      let totalAmount = 0;
+      let orderCount = 0;
+      let skippedPlainCount = 0;
+      const groupMap = {};
+
+      allHistoryOrders.forEach(o => {
+        if (o.status !== '已出單') return;
+        const pMs = parseDateTimeMs(o.printedAt);
+        if (isNaN(pMs) || pMs < startMs || pMs > endMs) return;
+
+        // 沒標示結構化明細的舊單不列入統計
+        if (!Array.isArray(o.structuredItems) || o.structuredItems.length === 0) {
+          skippedPlainCount++;
+          return;
+        }
+
+        orderCount++;
+        let orderSum = 0;
+        o.structuredItems.forEach(it => {
+          const qty = Number(it.qty) || 0;
+          const subtotal = Number(it.subtotal != null ? it.subtotal : (qty * (Number(it.unitPrice) || 0))) || 0;
+          orderSum += subtotal;
+
+          const isBento = (it.category === '便當');
+          if (isBento) totalBentoQty += qty;
+
+          const gName = String(it.statGroup || it.name || '未命名').trim();
+          if (!groupMap[gName]) {
+            groupMap[gName] = { name: gName, totalQty: 0, bentoQty: 0, singleQty: 0, amount: 0 };
+          }
+          groupMap[gName].totalQty += qty;
+          if (isBento) groupMap[gName].bentoQty += qty;
+          else groupMap[gName].singleQty += qty;
+          groupMap[gName].amount += subtotal;
+        });
+
+        totalAmount += (o.total != null ? Number(o.total) : orderSum);
+      });
+
+      const breakdown = Object.values(groupMap).sort((a, b) => b.totalQty - a.totalQty || b.amount - a.amount);
+
+      document.getElementById('statsRangeLabel').textContent = `統計範圍：${rangeStr}（依已出單時間計算）`;
+      document.getElementById('statBentoTotal').textContent = totalBentoQty;
+      document.getElementById('statAmountTotal').textContent = `$${totalAmount.toLocaleString()}`;
+      document.getElementById('statOrderCount').textContent = orderCount;
+      document.getElementById('statSkippedHint').textContent = skippedPlainCount > 0
+        ? `另排除 ${skippedPlainCount} 筆未標示明細的舊單`
+        : '依「出單時間」篩選';
+
+      const tbody = document.getElementById('statsBreakdownBody');
+      if (breakdown.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;">此時段尚無符合的已出單資料</td></tr>';
+      } else {
+        tbody.innerHTML = breakdown.map(g => {
+          const parts = [];
+          if (g.bentoQty > 0) parts.push(`便當 ${g.bentoQty}`);
+          if (g.singleQty > 0) parts.push(`單點 ${g.singleQty}`);
+          return `<tr>
+            <td>${esc(g.name)}</td>
+            <td class="num"><span class="stat-qty-big">${g.totalQty}</span></td>
+            <td style="color:var(--muted);">${parts.join(' ＋ ')}</td>
+            <td class="num">$${g.amount.toLocaleString()}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      lastStatsReport = { modeLabel, rangeStr, totalBentoQty, totalAmount, orderCount, breakdown };
+    }
+
+    // =====================================================
+    // 4. 系統設定（商品 CRUD、連線與密碼）
+    // =====================================================
+    function renderProductTable() {
+      const bCnt = products.filter(p => p.active && p.category === '便當').length;
+      const mCnt = products.filter(p => p.active && p.category === '主菜單點').length;
+      const sCnt = products.filter(p => p.active && p.category === '配菜單點').length;
+      document.getElementById('prodSummaryHint').textContent = `啟用中：便當 ${bCnt} / 主菜 ${mCnt} / 配菜 ${sCnt}（每頁 4×6 共 24 格）`;
+
+      const filtered = prodFilterCat === '全部' ? products : products.filter(p => p.category === prodFilterCat);
+      const tbody = document.getElementById('prodTableBody');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">目前沒有商品，請點右上角「＋ 新增商品」</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(p => {
+        const cls = p.category === '便當' ? 'bento' : (p.category === '主菜單點' ? 'main' : 'side');
+        return `<tr>
+          <td><span class="cat-badge ${cls}">${esc(p.category)}</span></td>
+          <td>${esc(p.name)}</td>
+          <td class="num">$${p.price}</td>
+          <td>${esc(p.statGroup || p.name)}</td>
+          <td class="num">${p.sortOrder}</td>
+          <td>${p.active ? '啟用' : '<span style="color:var(--muted);">停用</span>'}</td>
+          <td>
+            <button class="btn-sm" style="background:var(--teal-soft);color:var(--teal-dark);margin-right:6px;" data-pact="edit" data-pid="${esc(p.id)}">編輯</button>
+            <button class="btn-sm btn-danger-soft" data-pact="del" data-pid="${esc(p.id)}">刪除</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openProductModal(product) {
+      document.getElementById('prodModalTitle').textContent = product ? '編輯商品' : '新增商品';
+      document.getElementById('pfId').value = product ? product.id : '';
+      document.getElementById('pfCat').value = product ? product.category : (prodFilterCat !== '全部' ? prodFilterCat : '便當');
+      document.getElementById('pfName').value = product ? product.name : '';
+      document.getElementById('pfPrice').value = product ? product.price : '';
+      document.getElementById('pfStatGroup').value = product ? (product.statGroup || '') : '';
+      document.getElementById('pfSort').value = product ? product.sortOrder : (getCategoryProducts(document.getElementById('pfCat').value).length + 1);
+      document.getElementById('pfActive').checked = product ? (product.active !== false) : true;
+      document.getElementById('prodModal').classList.add('show');
+    }
+
+    async function saveProductForm() {
+      const product = {
+        id: document.getElementById('pfId').value.trim(),
+        category: document.getElementById('pfCat').value,
+        name: document.getElementById('pfName').value.trim(),
+        price: Number(document.getElementById('pfPrice').value) || 0,
+        statGroup: document.getElementById('pfStatGroup').value.trim(),
+        sortOrder: Number(document.getElementById('pfSort').value) || 99,
+        active: document.getElementById('pfActive').checked
+      };
+      if (!product.name) {
+        alert('請輸入商品名稱');
+        return;
+      }
+      const btn = document.getElementById('btnPfSave');
+      btn.disabled = true;
+      btn.textContent = '儲存中...';
+      try {
+        const data = await apiPost({ action: 'saveProduct', product });
+        products = Array.isArray(data.products) ? data.products : products;
+        document.getElementById('prodModal').classList.remove('show');
+        renderProductTable();
+        renderProductGrid();
+        toast('商品已儲存');
+      } catch (err) {
+        alert('儲存失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '儲存商品';
+      }
+    }
+
+    async function deleteProductById(id) {
+      const p = products.find(it => it.id === id);
+      if (!p) return;
+      if (!confirm(`確定要刪除「${p.name}」嗎？`)) return;
+      try {
+        const data = await apiPost({ action: 'deleteProduct', id });
+        products = Array.isArray(data.products) ? data.products : products;
+        renderProductTable();
+        renderProductGrid();
+        toast('已刪除商品');
+      } catch (err) {
+        alert('刪除失敗：' + err.message);
+      }
+    }
+
+    function fillConfigForm() {
+      document.getElementById('cfgShopName').value = config.shopName || '挲草小廚';
+      document.getElementById('cfgApiUrl').value = config.apiUrl || '';
+      document.getElementById('cfgToken').value = config.token || '';
+    }
+
+    async function saveConnectionConfig() {
+      config.shopName = document.getElementById('cfgShopName').value.trim() || '挲草小廚';
+      config.apiUrl = document.getElementById('cfgApiUrl').value.trim();
+      config.token = document.getElementById('cfgToken').value.trim();
+      saveConfigToStorage();
+      await bootstrapData();
+      toast('連線設定已儲存');
+    }
+
+    async function handleChangePin() {
+      const currentPin = document.getElementById('pinOld').value.trim();
+      const newPin = document.getElementById('pinNew').value.trim();
+      const confirmPin = document.getElementById('pinNewConfirm').value.trim();
+
+      if (!/^\d{4}$/.test(newPin)) {
+        alert('新密碼必須為 4 位數字');
+        return;
+      }
+      if (newPin !== confirmPin) {
+        alert('兩次輸入的新密碼不一致');
+        return;
+      }
+      try {
+        await apiPost({ action: 'changePin', currentPin, newPin });
+        document.getElementById('pinOld').value = '';
+        document.getElementById('pinNew').value = '';
+        document.getElementById('pinNewConfirm').value = '';
+        toast('密碼已更新成功！');
+      } catch (err) {
+        alert('修改密碼失敗：' + err.message);
+      }
+    }
+
+    // =====================================================
+    // RawBT 576px 圖片列印引擎（清晰繁體中文、自動換行、無亂碼）
+    // =====================================================
+    function wrapTextLines(ctx, text, maxWidth) {
+      const result = [];
+      const paragraphs = String(text || '').split('\n');
+      paragraphs.forEach(p => {
+        if (p === '') { result.push(''); return; }
+        let line = '';
+        for (let i = 0; i < p.length; i++) {
+          const test = line + p[i];
+          if (ctx.measureText(test).width > maxWidth && line !== '') {
+            result.push(line);
+            line = p[i];
+          } else {
+            line = test;
+          }
+        }
+        if (line) result.push(line);
+      });
+      return result;
+    }
+
+    function sendCanvasOpsToRawBT(ops) {
+      const width = 576;
+      const pad = 16;
+      const maxW = width - pad * 2;
+      const fontFamily = '"Noto Sans TC", "Microsoft JhengHei", sans-serif';
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+
+      // 預計算高度
+      const layout = [];
+      let y = pad;
+
+      ops.forEach(op => {
+        if (op.type === 'space') {
+          layout.push({ type: 'space', h: op.h });
+          y += op.h;
+        } else if (op.type === 'divider') {
+          layout.push({ type: 'divider', h: 24, y });
+          y += 24;
+        } else if (op.type === 'text') {
+          const font = `${op.bold ? 'bold ' : ''}${op.size || 32}px ${fontFamily}`;
+          const lh = op.lh || Math.round((op.size || 32) * 1.32);
+          ctx.font = font;
+          const lines = wrapTextLines(ctx, op.text, maxW);
+          lines.forEach(ln => {
+            layout.push({ type: 'text', text: ln, font, lh, align: op.align || 'left', y });
+            y += lh;
+          });
+        } else if (op.type === 'itemRow') {
+          const lFont = `bold ${op.size || 34}px ${fontFamily}`;
+          const rFont = `bold ${op.rSize || 32}px ${fontFamily}`;
+          const lh = Math.round((op.size || 34) * 1.32);
+          ctx.font = rFont;
+          const rText = op.right || '';
+          const rWidth = rText ? ctx.measureText(rText).width : 0;
+          ctx.font = lFont;
+          const lines = wrapTextLines(ctx, op.left || '', rText ? (maxW - rWidth - 16) : maxW);
+          lines.forEach((ln, idx) => {
+            layout.push({ type: 'itemRow', left: ln, right: idx === 0 ? rText : '', lFont, rFont, lh, y });
+            y += lh;
+          });
+        } else if (op.type === 'boxText') {
+          const font = `bold ${op.size || 32}px ${fontFamily}`;
+          const lh = Math.round((op.size || 32) * 1.35);
+          const innerPad = 10;
+          ctx.font = font;
+          const lines = wrapTextLines(ctx, op.text, maxW - innerPad * 2);
+          const boxH = lines.length * lh + innerPad * 2;
+          layout.push({ type: 'boxText', lines, font, lh, innerPad, boxH, y });
+          y += boxH + 6;
+        }
+      });
+
+      y += pad;
+      canvas.width = width;
+      canvas.height = y;
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, width, y);
+      ctx.fillStyle = '#000000';
+      ctx.textBaseline = 'top';
+
+      layout.forEach(item => {
+        if (item.type === 'divider') {
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(pad, item.y + 12);
+          ctx.lineTo(width - pad, item.y + 12);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (item.type === 'text') {
+          ctx.font = item.font;
+          ctx.textAlign = item.align;
+          const x = item.align === 'center' ? width / 2 : (item.align === 'right' ? width - pad : pad);
+          ctx.fillText(item.text, x, item.y);
+        } else if (item.type === 'itemRow') {
+          ctx.font = item.lFont;
+          ctx.textAlign = 'left';
+          ctx.fillText(item.left, pad, item.y);
+          if (item.right) {
+            ctx.font = item.rFont;
+            ctx.textAlign = 'right';
+            ctx.fillText(item.right, width - pad, item.y + 1);
+          }
+        } else if (item.type === 'boxText') {
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(pad, item.y, maxW, item.boxH);
+          ctx.font = item.font;
+          ctx.textAlign = 'left';
+          item.lines.forEach((ln, idx) => {
+            ctx.fillText(ln, pad + item.innerPad, item.y + item.innerPad + idx * item.lh);
+          });
+        }
+      });
+
+      const dataUrl = canvas.toDataURL('image/png');
+      window.location.href = `rawbt:${dataUrl}`;
+    }
+
+    function sendReceiptCanvasToRawBT(order) {
+      const dateStr = cleanDisplayDate(order.date);
+      const timeStr = cleanDisplayTime(order.time);
+      const printedStr = order.printedAt || formatDateTime(new Date());
+
+      const ops = [
+        { type: 'text', text: config.shopName || '挲草小廚', size: 46, bold: true, align: 'center' },
+        { type: 'divider' },
+        { type: 'text', text: `單號: #${order.rowId}`, size: 42, bold: true },
+        { type: 'text', text: `出單時間: ${printedStr}`, size: 25, bold: false },
+        { type: 'text', text: `取餐時間: ${dateStr} ${timeStr || '現場立即'}`, size: 32, bold: true },
+        { type: 'text', text: `客戶: ${order.customer || '現場客'}`, size: 38, bold: true }
+      ];
+
+      if (order.phone) ops.push({ type: 'text', text: `電話: ${order.phone}`, size: 29, bold: true });
+      if (order.address) ops.push({ type: 'text', text: `地址: ${order.address}`, size: 29, bold: true });
+
+      ops.push({ type: 'divider' });
+      ops.push({ type: 'text', text: '【餐點明細】', size: 34, bold: true });
+
+      if (Array.isArray(order.structuredItems) && order.structuredItems.length > 0) {
+        order.structuredItems.forEach(it => {
+          const sub = Number(it.subtotal != null ? it.subtotal : (it.qty * it.unitPrice)) || 0;
+          ops.push({ type: 'itemRow', left: `${it.name} x${it.qty}`, right: `$${sub}`, size: 35, rSize: 33 });
+          if (it.isCustomPrice) {
+            ops.push({ type: 'text', text: `  └ 改價單價 $${it.unitPrice}（原價 $${it.origPrice}）`, size: 23, bold: false });
+          }
+        });
+      } else {
+        ops.push({ type: 'text', text: order.items || '', size: 36, bold: true });
+      }
+
+      ops.push({ type: 'divider' });
+      if (order.total != null) {
+        ops.push({ type: 'text', text: `總計：$${order.total}`, size: 42, bold: true, align: 'right' });
+      }
+      if (order.note) {
+        ops.push({ type: 'space', h: 8 });
+        ops.push({ type: 'boxText', text: `★ 備註：${order.note}`, size: 33 });
+      }
+      ops.push({ type: 'space', h: 42 });
+
+      sendCanvasOpsToRawBT(ops);
+    }
+
+    function printStatsReport() {
+      if (!lastStatsReport) { toast('請先等待統計資料載入'); return; }
+      const r = lastStatsReport;
+      const ops = [
+        { type: 'text', text: `${config.shopName || '挲草小廚'} 備餐統計`, size: 40, bold: true, align: 'center' },
+        { type: 'text', text: r.modeLabel, size: 30, bold: true, align: 'center' },
+        { type: 'divider' },
+        { type: 'text', text: `範圍: ${r.rangeStr}`, size: 24, bold: false },
+        { type: 'text', text: `列印: ${formatDateTime(new Date())}`, size: 24, bold: false },
+        { type: 'divider' },
+        { type: 'itemRow', left: '便當總數（不含單點）', right: `${r.totalBentoQty} 個`, size: 33, rSize: 35 },
+        { type: 'itemRow', left: '金額總和', right: `$${r.totalAmount.toLocaleString()}`, size: 33, rSize: 35 },
+        { type: 'itemRow', left: '統計單數', right: `${r.orderCount} 單`, size: 30, rSize: 30 },
+        { type: 'divider' },
+        { type: 'text', text: '【品項合計（便當+單點）】', size: 30, bold: true }
+      ];
+      r.breakdown.forEach(g => {
+        const subParts = [];
+        if (g.bentoQty > 0) subParts.push(`便${g.bentoQty}`);
+        if (g.singleQty > 0) subParts.push(`單${g.singleQty}`);
+        ops.push({ type: 'itemRow', left: g.name, right: `${g.totalQty} (${subParts.join('/')})`, size: 31, rSize: 28 });
+      });
+      ops.push({ type: 'space', h: 42 });
+      sendCanvasOpsToRawBT(ops);
+    }
+
+    // =====================================================
+    // 事件綁定
+    // =====================================================
+    function bindEvents() {
+      // 主選單與返回導覽
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        btn.addEventListener('click', () => showView(btn.dataset.nav));
+      });
+      document.getElementById('btnHomeSettings').addEventListener('click', () => {
+        if (isAdminUnlocked) showView('view-settings');
+        else if (pinBuffer.length === 4) attemptLogin();
+        else {
+          document.getElementById('pinMsg').textContent = '請先在右側輸入 4 位數密碼';
+          renderPinDisplay(true);
+        }
+      });
+
+      // 密碼鍵盤
+      document.getElementById('pinKeypad').addEventListener('click', e => {
+        const btn = e.target.closest('[data-pin]');
+        if (!btn) return;
+        const val = btn.dataset.pin;
+        document.getElementById('pinMsg').textContent = '';
+        if (val === 'clear') pinBuffer = '';
+        else if (val === 'back') pinBuffer = pinBuffer.slice(0, -1);
+        else if (pinBuffer.length < 4) pinBuffer += val;
+        renderPinDisplay(false);
+      });
+      document.getElementById('btnPinLogin').addEventListener('click', attemptLogin);
+      document.getElementById('btnLogoutHome').addEventListener('click', () => setAdminState(false));
+      document.getElementById('btnLogoutSettings').addEventListener('click', () => {
+        setAdminState(false);
+        showView('view-home');
+      });
+
+      // 點餐：標籤頁
+      document.getElementById('catTabs').addEventListener('click', e => {
+        const tab = e.target.closest('[data-cat]');
+        if (!tab) return;
+        currentCat = tab.dataset.cat;
+        gridPage = 0;
+        document.querySelectorAll('#catTabs .cat-tab').forEach(t => t.classList.toggle('active', t === tab));
+        renderProductGrid();
+      });
+
+      // 點餐：4x6 商品格
+      document.getElementById('productGrid').addEventListener('click', e => {
+        const btn = e.target.closest('[data-pid]');
+        if (!btn) return;
+        addProductToCart(btn.dataset.pid);
+      });
+      document.getElementById('btnPrevPage').addEventListener('click', () => { gridPage--; renderProductGrid(); });
+      document.getElementById('btnNextPage').addEventListener('click', () => { gridPage++; renderProductGrid(); });
+
+      // 點餐：選取購物車列
+      document.getElementById('cartBody').addEventListener('click', e => {
+        const row = e.target.closest('[data-ckey]');
+        if (!row) return;
+        selectedCartKey = row.dataset.ckey;
+        qtyFresh = true;
+        renderCart();
+      });
+
+      // 點餐：數字鍵盤
+      document.getElementById('orderNumpad').addEventListener('click', e => {
+        const btn = e.target.closest('[data-num]');
+        if (!btn) return;
+        handleOrderNumpad(btn.dataset.num);
+      });
+
+      // 點餐：清空 / 改價 / 現在時間 / 送出
+      document.getElementById('btnClearCart').addEventListener('click', () => {
+        if (cart.length === 0) return;
+        if (!confirm('確定要清空目前所有點餐品項嗎？')) return;
+        cart = [];
+        selectedCartKey = null;
+        qtyFresh = true;
+        renderCart();
+      });
+      document.getElementById('btnEditPrice').addEventListener('click', openPriceModal);
+      document.getElementById('btnTimeNow').addEventListener('click', () => {
+        document.getElementById('custTime').value = formatTime(new Date());
+      });
+      document.getElementById('btnSubmitOrder').addEventListener('click', submitPosOrder);
+
+      // 改價 Modal
+      document.getElementById('pmQuickBtns').addEventListener('click', e => {
+        const btn = e.target.closest('[data-add]');
+        if (!btn) return;
+        const item = cart.find(c => c.key === selectedCartKey);
+        if (!item) return;
+        if (btn.dataset.add === 'reset') {
+          pmPriceBuf = String(item.origPrice);
+        } else {
+          pmPriceBuf = String((Number(pmPriceBuf) || 0) + Number(btn.dataset.add));
+        }
+        pmFresh = true;
+        updatePriceModalDisplay(item);
+      });
+      document.getElementById('pmNumpad').addEventListener('click', e => {
+        const btn = e.target.closest('[data-pn]');
+        if (!btn) return;
+        const v = btn.dataset.pn;
+        if (v === 'clear') { pmPriceBuf = '0'; pmFresh = true; }
+        else if (v === 'back') { pmPriceBuf = pmPriceBuf.length <= 1 ? '0' : pmPriceBuf.slice(0, -1); }
+        else {
+          if (pmFresh) { pmPriceBuf = v; pmFresh = false; }
+          else {
+            const next = pmPriceBuf === '0' ? v : pmPriceBuf + v;
+            if (next.length <= 5) pmPriceBuf = next;
+          }
+        }
+        updatePriceModalDisplay();
+      });
+      document.getElementById('btnPmCancel').addEventListener('click', () => document.getElementById('priceModal').classList.remove('show'));
+      document.getElementById('btnPmConfirm').addEventListener('click', () => {
+        const item = cart.find(c => c.key === selectedCartKey);
+        if (item) {
+          const newPrice = Math.max(0, Number(pmPriceBuf) || 0);
+          item.unitPrice = newPrice;
+          item.isCustomPrice = (newPrice !== item.origPrice);
+          renderCart();
+        }
+        document.getElementById('priceModal').classList.remove('show');
+      });
+
+      // 訂單管理
+      document.getElementById('manageTabs').addEventListener('click', e => {
+        const tab = e.target.closest('[data-filter]');
+        if (!tab) return;
+        manageFilter = tab.dataset.filter;
+        document.querySelectorAll('#manageTabs .pill-tab').forEach(t => t.classList.toggle('active', t === tab));
+        renderOrders();
+      });
+      document.getElementById('btnRefreshOrders').addEventListener('click', () => fetchOrders(true));
+      document.getElementById('ordersGrid').addEventListener('click', e => {
+        const btn = e.target.closest('[data-oact]');
+        if (!btn) return;
+        const rowId = Number(btn.dataset.rid);
+        if (btn.dataset.oact === 'print') handlePrintOrder(rowId);
+        if (btn.dataset.oact === 'cancel') handleCancelOrder(rowId);
+      });
+
+      // 統計查詢
+      document.getElementById('statsModeBtns').addEventListener('click', e => {
+        const btn = e.target.closest('[data-mode]');
+        if (!btn) return;
+        statsMode = btn.dataset.mode;
+        document.querySelectorAll('#statsModeBtns .stats-mode-btn').forEach(b => b.classList.toggle('active', b === btn));
+        document.getElementById('customRangeBar').classList.toggle('show', statsMode === 'custom');
+        computeAndRenderStats();
+      });
+      document.getElementById('btnRunCustomStats').addEventListener('click', computeAndRenderStats);
+      document.getElementById('btnRefreshStats').addEventListener('click', loadStatsAndRender);
+      document.getElementById('btnPrintStats').addEventListener('click', printStatsReport);
+
+      // 系統設定
+      document.getElementById('settingsTabs').addEventListener('click', e => {
+        const tab = e.target.closest('[data-stab]');
+        if (!tab) return;
+        document.querySelectorAll('#settingsTabs .pill-tab').forEach(t => t.classList.toggle('active', t === tab));
+        document.querySelectorAll('.settings-section').forEach(s => s.classList.toggle('active', s.id === tab.dataset.stab));
+      });
+      document.getElementById('prodFilterChips').addEventListener('click', e => {
+        const chip = e.target.closest('[data-pcat]');
+        if (!chip) return;
+        prodFilterCat = chip.dataset.pcat;
+        document.querySelectorAll('#prodFilterChips .pill-tab').forEach(c => c.classList.toggle('active', c === chip));
+        renderProductTable();
+      });
+      document.getElementById('btnAddProduct').addEventListener('click', () => openProductModal(null));
+      document.getElementById('prodTableBody').addEventListener('click', e => {
+        const btn = e.target.closest('[data-pact]');
+        if (!btn) return;
+        const pid = btn.dataset.pid;
+        if (btn.dataset.pact === 'edit') {
+          const p = products.find(it => it.id === pid);
+          if (p) openProductModal(p);
+        } else if (btn.dataset.pact === 'del') {
+          deleteProductById(pid);
+        }
+      });
+      document.getElementById('btnPfCancel').addEventListener('click', () => document.getElementById('prodModal').classList.remove('show'));
+      document.getElementById('btnPfSave').addEventListener('click', saveProductForm);
+      document.getElementById('btnToggleToken').addEventListener('click', () => {
+        const inp = document.getElementById('cfgToken');
+        const isPw = inp.type === 'password';
+        inp.type = isPw ? 'text' : 'password';
+        document.getElementById('btnToggleToken').textContent = isPw ? '隱藏' : '顯示';
+      });
+      document.getElementById('btnSaveConfig').addEventListener('click', saveConnectionConfig);
+      document.getElementById('btnTestPrint').addEventListener('click', () => {
+        sendReceiptCanvasToRawBT({
+          rowId: 'TEST',
+          date: formatDate(new Date()),
+          time: formatTime(new Date()),
+          printedAt: formatDateTime(new Date()),
+          customer: '測試顧客',
+          phone: '0912345678',
+          address: '潭子區測試地址 123 號',
+          note: '不要餐具、加辣',
+          total: 235,
+          structuredItems: [
+            { name: '排骨便當', qty: 2, unitPrice: 110, origPrice: 110, subtotal: 220, isCustomPrice: false },
+            { name: '荷包蛋', qty: 1, unitPrice: 15, origPrice: 15, subtotal: 15, isCustomPrice: false }
+          ]
+        });
+      });
+      document.getElementById('btnChangePin').addEventListener('click', handleChangePin);
+    }
+
+    // =====================================================
+    // 啟動
+    // =====================================================
+    saveConfigToStorage();
+    bindEvents();
+    updateClocks();
+    setInterval(updateClocks, 1000);
+    bootstrapData();
+
+    // 每 25 秒自動更新訂單狀態（主選單紅點與訂單管理頁面同步）
+    refreshTimer = setInterval(() => {
+      if (config.apiUrl && config.token) {
+        const onHome = document.getElementById('view-home').classList.contains('active');
+        const onManage = document.getElementById('view-manage').classList.contains('active');
+        if (onHome || onManage) fetchOrders(false);
+      }
+    }, 25000);
+  </script>
 </body>
 </html>

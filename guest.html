@@ -103,10 +103,32 @@
     .menu-item {
       border: 1.5px solid #e0e0e0; border-radius: 10px;
       padding: 10px 6px; text-align: center; background: #fff;
-      cursor: pointer; position: relative; min-height: 70px;
+      cursor: pointer; position: relative; min-height: 74px;
       display: flex; flex-direction: column; justify-content: center; align-items: center;
     }
     .menu-item.selected { border-color: #2e7d32; background: #e8f5e9; }
+    .menu-item.sold-out {
+      background: #e5e7eb;
+      border-color: #d1d5db;
+      color: #6b7280;
+      cursor: not-allowed;
+    }
+    .menu-item.sold-out .menu-item-name {
+      color: #6b7280;
+      text-decoration: line-through;
+    }
+    .menu-item.sold-out .menu-item-price { color: #9ca3af; }
+    .sold-out-tag {
+      display: inline-block;
+      margin-top: 3px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #6b7280;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
     .menu-item-name { font-size: 13.5px; font-weight: 700; color: #222; word-break: break-all; margin-bottom: 4px; }
     .menu-item-price { font-size: 13px; color: #555; font-weight: 600; }
     .special-discount { color: #d32f2f; font-weight: 800; }
@@ -429,6 +451,7 @@
       const origPrice = Number(item['price']) || 0;
       return { price: origPrice, origPrice, isSpecial: false };
     }
+
     function applyInitData(data) {
       if (!data) return;
       if (data.ok === false) {
@@ -454,7 +477,7 @@
         if (!t24) return;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'time-btn';
+        btn.className = 'time-btn' + (t24 === selectedTime ? ' active' : '');
         btn.dataset['time'] = t24;
         btn.textContent = t24;
         btn.onclick = () => set24hTime(t24);
@@ -464,14 +487,14 @@
       renderMenu();
     }
 
-    async function fetchInitData(dateStr) {
+    async function fetchInitData(dateStr, silent) {
       try {
         const url = `${GAS_API_URL}?action=init&key=${encodeURIComponent(ACCESS_KEY)}&date=${encodeURIComponent(dateStr)}`;
         const res = await fetch(url);
         const data = await res.json();
         applyInitData(data);
       } catch (err) {
-        alert('初始化失敗：' + err.message);
+        if (!silent) alert('初始化失敗：' + err.message);
       }
     }
 
@@ -488,24 +511,32 @@
       const list = (currentTab === 'main' ? initData.mainItems : initData.sideItems) || [];
       const curDept = document.getElementById('customerName').value.trim() || '未填部門';
 
-      list.slice(0, 24).forEach(item => {
+      list.forEach(item => {
+        const isSoldOut = (item.active === false);
         const { price, origPrice, isSpecial } = getEffectivePrice(item, currentTab);
         const qtyInDept = cart
           .filter(c => c.dept === curDept && c.type === currentTab && c['name'] === item['name'])
           .reduce((sum, c) => sum + c.qty, 0);
 
         const div = document.createElement('div');
-        div.className = 'menu-item' + (qtyInDept > 0 ? ' selected' : '');
-        div.onclick = () => openModal(item, currentTab);
+        div.className = 'menu-item' + (isSoldOut ? ' sold-out' : (qtyInDept > 0 ? ' selected' : ''));
+        div.onclick = () => {
+          if (isSoldOut) {
+            alert(`「${item['name']}」目前已售罄，請選擇其他品項`);
+            return;
+          }
+          openModal(item, currentTab);
+        };
 
         const priceHtml = isSpecial
           ? `<span class="special-discount">$${price}</span><span class="orig-price">$${origPrice}</span>`
           : `$${price}`;
 
         div.innerHTML = `
-          ${qtyInDept > 0 ? `<span class="qty-badge">${qtyInDept}</span>` : ''}
+          ${!isSoldOut && qtyInDept > 0 ? `<span class="qty-badge">${qtyInDept}</span>` : ''}
           <div class="menu-item-name">${item['name']}</div>
           <div class="menu-item-price">${priceHtml}</div>
+          ${isSoldOut ? '<span class="sold-out-tag">已售罄</span>' : ''}
         `;
         grid.appendChild(div);
       });
@@ -546,247 +577,4 @@
     function confirmAddItem() {
       const qty = Math.max(1, parseInt(document.getElementById('modalQty').value, 10) || 1);
       const dept = document.getElementById('customerName').value.trim() || '未填部門';
-      const note = document.getElementById('noteInput').value.trim();
-      const rice = modalItem.type === 'main' ? selectedRice : '';
-
-      const existing = cart.find(c =>
-        c.dept === dept && c.type === modalItem.type && c['name'] === modalItem['name'] && c.rice === rice
-      );
-      if (existing) {
-        existing.qty += qty;
-        if (note) existing.note = note;
-      } else {
-        cart.push({
-          dept, note,
-          type: modalItem.type,
-          name: modalItem['name'],
-          rice,
-          qty,
-          unitPrice: modalItem.effectivePrice
-        });
-      }
-      closeModal();
-      renderMenu();
-      renderCart();
-    }
-
-    function switchNextDept() {
-      document.getElementById('customerName').value = '';
-      document.getElementById('noteInput').value = '';
-      document.getElementById('customerName').focus();
-      renderMenu();
-    }
-
-    function removeCartItem(index) {
-      cart.splice(index, 1);
-      renderMenu();
-      renderCart();
-    }
-
-    function renderCart() {
-      const card = document.getElementById('cartCard');
-      const listEl = document.getElementById('cartList');
-      if (cart.length === 0) {
-        card['style'].display = 'none';
-        document.getElementById('totalQty').textContent = '0';
-        document.getElementById('totalAmt').textContent = '0';
-        return;
-      }
-      card['style'].display = 'block';
-      listEl.innerHTML = '';
-
-      let totalQty = 0, totalAmt = 0;
-      const groups = {};
-      cart.forEach((item, idx) => {
-        totalQty += item.qty;
-        totalAmt += item.qty * item.unitPrice;
-        if (!groups[item.dept]) groups[item.dept] = [];
-        groups[item.dept].push({ ...item, idx });
-      });
-
-      Object.keys(groups).forEach(dept => {
-        const box = document.createElement('div');
-        box.className = 'cart-dept-group';
-        const deptSum = groups[dept].reduce((s, i) => s + i.qty * i.unitPrice, 0);
-        box.innerHTML = `<div class="cart-dept-header"><span>👤 ${dept}</span><span>小計 $${deptSum}</span></div>`;
-        groups[dept].forEach(it => {
-          const riceLabel = it.rice && it.rice !== '正常' ? `(${it.rice})` : '';
-          const line = document.createElement('div');
-          line.className = 'cart-line';
-          line.innerHTML = `
-            <span>${it['name']}${riceLabel} × ${it.qty}</span>
-            <span>$${it.qty * it.unitPrice}<button type="button" class="cart-del" onclick="removeCartItem(${it.idx})">刪除</button></span>
-          `;
-          box.appendChild(line);
-        });
-        listEl.appendChild(box);
-      });
-
-      document.getElementById('totalQty').textContent = totalQty;
-      document.getElementById('totalAmt').textContent = totalAmt;
-    }
-
-    function buildReceiptText(date, time, location, phone, groups, totalQty, totalAmt) {
-      const blocks = groups.map(g => {
-        const lines = [];
-        lines.push(`預定時間：${time}`);
-        lines.push(`地點：${location}`);
-        if (g.customer) lines.push(`客戶/部門：${g.customer}`);
-        lines.push(`電話：${phone}`);
-        lines.push('品項：');
-        g.itemsList.forEach(txt => lines.push(`• ${txt}`));
-        if (g.note) lines.push(`備註：${g.note}`);
-        return lines.join('\n');
-      });
-
-      return (
-        `🍱 訂購明細確認：\n\n` +
-        `📅 日期：${date}\n\n` +
-        blocks.join('\n──────────\n') +
-        `\n━━━━━━━━━━\n` +
-        `📊 合計：${totalQty} 份 / $${totalAmt}`
-      );
-    }
-
-    function openReceiptModal(text) {
-      lastReceiptText = text + '\n\n訂單待確認，請稍候';
-      document.getElementById('receiptContent').textContent = text;
-      document.getElementById('copyBtn').textContent = '📋 複製內容';
-      document.getElementById('receiptModal').classList.add('show');
-    }
-
-    function closeReceiptModal() {
-      document.getElementById('receiptModal').classList.remove('show');
-      if (typeof liff !== 'undefined' && liff.isInClient()) {
-        liff.closeWindow();
-      }
-    }
-
-    function copyReceipt() {
-      if (navigator.clipboard && lastReceiptText) {
-        navigator.clipboard.writeText(lastReceiptText).then(() => {
-          document.getElementById('copyBtn').textContent = '✅ 已複製';
-        });
-      }
-    }
-
-    async function submitAllOrders() {
-      const date = document.getElementById('orderDate').value;
-      const location = document.getElementById('locationInput').value.trim();
-      const phone = document.getElementById('phoneInput').value.trim();
-
-      if (!date) return alert('請選擇餐點預訂日期！');
-      if (!selectedTime) return alert('請選擇取餐時間！');
-      if (!location) return alert('請填寫公司行號/地址（或點選自取）！');
-      if (!phone) return alert('請填寫聯絡電話！');
-      if (cart.length === 0) return alert('請先點選訂購餐點！');
-
-      const btn = document.getElementById('submitBtn');
-      btn.disabled = true;
-      btn.textContent = '送出中...';
-
-      const deptMap = {};
-      cart.forEach(item => {
-        if (!deptMap[item.dept]) {
-          deptMap[item.dept] = {
-            customer: item.dept === '未填部門' ? '' : item.dept,
-            phone: phone,
-            note: item.note || '',
-            itemsList: []
-          };
-        }
-        const riceStr = item.rice && item.rice !== '正常' ? `(${item.rice})` : '';
-        deptMap[item.dept].itemsList.push(`${item['name']}${riceStr} x ${item.qty}`);
-      });
-
-      const rawGroups = Object.values(deptMap);
-      const fallbackCust = document.getElementById('customerName').value.trim();
-      const fallbackNote = document.getElementById('noteInput').value.trim();
-      if (rawGroups.length === 1 && !rawGroups[0].customer && fallbackCust) {
-        rawGroups[0].customer = fallbackCust;
-      }
-      if (rawGroups.length === 1 && !rawGroups[0].note && fallbackNote) {
-        rawGroups[0].note = fallbackNote;
-      }
-
-      const groups = rawGroups.map(d => ({
-        customer: d.customer,
-        phone: d['phone'],
-        note: d.note,
-        itemsText: d.itemsList.join('、')
-      }));
-
-      const totalQty = Number(document.getElementById('totalQty').textContent);
-      const totalAmt = Number(document.getElementById('totalAmt').textContent);
-
-      const payload = {
-        date: date,
-        time: selectedTime,
-        location: location,
-        groups: groups,
-        totalQty: totalQty,
-        totalAmt: totalAmt
-      };
-
-      try {
-        const res = await fetch(GAS_API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'submitWebOrder', key: ACCESS_KEY, payload })
-        });
-        const result = await res.json();
-        if (result && result.ok === false) {
-          alert(result.message || '送出失敗');
-          return;
-        }
-
-        const receiptText = buildReceiptText(date, selectedTime, location, phone, rawGroups, totalQty, totalAmt);
-        const chatMessage = receiptText + '\n\n訂單待確認，請稍候';
-
-        // 若是從 LINE 聊天室開啟，自動將明細傳送到聊天室給雙方確認
-        if (typeof liff !== 'undefined' && liff.isInClient()) {
-          try {
-            await liff.sendMessages([{ type: 'text', text: chatMessage }]);
-          } catch (liffErr) {
-            console.warn('LIFF sendMessages:', liffErr);
-          }
-        }
-
-        openReceiptModal(receiptText);
-        cart = [];
-        renderMenu();
-        renderCart();
-      } catch (err) {
-        alert('送出失敗：' + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '確認送出訂單';
-      }
-    }
-
-    window.onload = async function () {
-      const today = new Date();
-      const yyyy = today.getFullYear();
-      const mm = String(today.getMonth() + 1).padStart(2, '0');
-      const dd = String(today.getDate()).padStart(2, '0');
-      const todayStr = `${yyyy}-${mm}-${dd}`;
-      document.getElementById('orderDate').value = todayStr;
-      initTimeSelectors();
-
-      document.getElementById('orderDate').addEventListener('change', function () {
-        if (this.value) fetchInitData(this.value);
-      });
-
-      try {
-        if (typeof liff !== 'undefined') {
-          await liff.init({ liffId: LIFF_ID });
-        }
-      } catch (e) {
-        console.warn('LIFF init:', e);
-      }
-
-      fetchInitData(todayStr);
-    };
-  </script>
-</body>
-</html>
+      const note =

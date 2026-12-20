@@ -100,6 +100,10 @@
     .tab-btn.active { background: #2e7d32; color: #fff; border-color: #2e7d32; }
 
     .menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .menu-status {
+      grid-column: 1 / -1; text-align: center; color: #757575;
+      font-size: 14px; padding: 16px 0;
+    }
     .menu-item {
       border: 1.5px solid #e0e0e0; border-radius: 10px;
       padding: 10px 6px; text-align: center; background: #fff;
@@ -355,7 +359,7 @@
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzlT9-7WINZOAGvNTgTK10K7qs_uCSFvtlr0Admz_P3-hAyq8_Ms4APmNzDzgQP3tOJAw/exec';
     const LIFF_ID = '2013122826-pFYmEds6';
-    const urlParams = new URLSearchParams(window['location']['search']);
+    const urlParams = new URLSearchParams(window.location.search);
     const ACCESS_KEY = urlParams.get('key') || 'saocao888';
 
     let initData = {
@@ -422,7 +426,7 @@
           if (!mSel.value) mSel.value = '00';
           selectedTime = `${hh}:${mm}`;
           document.querySelectorAll('.time-btn').forEach(b => {
-            b.classList.toggle('active', b.dataset['time'] === selectedTime);
+            b.classList.toggle('active', b.dataset.time === selectedTime);
           });
         }
       };
@@ -443,12 +447,12 @@
         mSel.value = parts[1];
       }
       document.querySelectorAll('.time-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset['time'] === t);
+        b.classList.toggle('active', b.dataset.time === t);
       });
     }
 
-    function getEffectivePrice(item, type) {
-      const origPrice = Number(item['price']) || 0;
+    function getEffectivePrice(item) {
+      const origPrice = Number(item.price) || 0;
       return { price: origPrice, origPrice, isSpecial: false };
     }
 
@@ -478,7 +482,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'time-btn' + (t24 === selectedTime ? ' active' : '');
-        btn.dataset['time'] = t24;
+        btn.dataset.time = t24;
         btn.textContent = t24;
         btn.onclick = () => set24hTime(t24);
         timeGrid.appendChild(btn);
@@ -488,13 +492,21 @@
     }
 
     async function fetchInitData(dateStr, silent) {
+      const grid = document.getElementById('menuGrid');
+      if (!silent && initData.mainItems.length === 0 && initData.sideItems.length === 0) {
+        grid.innerHTML = '<div class="menu-status">餐點載入中...</div>';
+      }
       try {
         const url = `${GAS_API_URL}?action=init&key=${encodeURIComponent(ACCESS_KEY)}&date=${encodeURIComponent(dateStr)}`;
         const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         applyInitData(data);
       } catch (err) {
-        if (!silent) alert('初始化失敗：' + err.message);
+        if (!silent) {
+          grid.innerHTML = '<div class="menu-status">讀取菜單失敗，請稍後重新整理</div>';
+          alert('初始化失敗：' + err.message);
+        }
       }
     }
 
@@ -509,49 +521,73 @@
       const grid = document.getElementById('menuGrid');
       grid.innerHTML = '';
       const list = (currentTab === 'main' ? initData.mainItems : initData.sideItems) || [];
+      if (list.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'menu-status';
+        empty.textContent = '目前尚無可訂購品項';
+        grid.appendChild(empty);
+        return;
+      }
+
       const curDept = document.getElementById('customerName').value.trim() || '未填部門';
 
       list.forEach(item => {
         const isSoldOut = (item.active === false);
-        const { price, origPrice, isSpecial } = getEffectivePrice(item, currentTab);
+        const { price, origPrice, isSpecial } = getEffectivePrice(item);
         const qtyInDept = cart
-          .filter(c => c.dept === curDept && c.type === currentTab && c['name'] === item['name'])
+          .filter(c => c.dept === curDept && c.type === currentTab && c.name === item.name)
           .reduce((sum, c) => sum + c.qty, 0);
 
         const div = document.createElement('div');
         div.className = 'menu-item' + (isSoldOut ? ' sold-out' : (qtyInDept > 0 ? ' selected' : ''));
         div.onclick = () => {
           if (isSoldOut) {
-            alert(`「${item['name']}」目前已售罄，請選擇其他品項`);
+            alert(`「${item.name}」目前已售罄，請選擇其他品項`);
             return;
           }
           openModal(item, currentTab);
         };
 
-        const priceHtml = isSpecial
+        if (!isSoldOut && qtyInDept > 0) {
+          const badge = document.createElement('span');
+          badge.className = 'qty-badge';
+          badge.textContent = qtyInDept;
+          div.appendChild(badge);
+        }
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'menu-item-name';
+        nameEl.textContent = item.name;
+        div.appendChild(nameEl);
+
+        const priceEl = document.createElement('div');
+        priceEl.className = 'menu-item-price';
+        priceEl.innerHTML = isSpecial
           ? `<span class="special-discount">$${price}</span><span class="orig-price">$${origPrice}</span>`
           : `$${price}`;
+        div.appendChild(priceEl);
 
-        div.innerHTML = `
-          ${!isSoldOut && qtyInDept > 0 ? `<span class="qty-badge">${qtyInDept}</span>` : ''}
-          <div class="menu-item-name">${item['name']}</div>
-          <div class="menu-item-price">${priceHtml}</div>
-          ${isSoldOut ? '<span class="sold-out-tag">已售罄</span>' : ''}
-        `;
+        if (isSoldOut) {
+          const tag = document.createElement('span');
+          tag.className = 'sold-out-tag';
+          tag.textContent = '已售罄';
+          div.appendChild(tag);
+        }
+
         grid.appendChild(div);
       });
     }
 
     function openModal(item, type) {
-      const { price, origPrice, isSpecial } = getEffectivePrice(item, type);
+      const { price, origPrice, isSpecial } = getEffectivePrice(item);
       modalItem = { ...item, type, effectivePrice: price, origPrice, isSpecial };
-      document.getElementById('modalTitle').textContent = item['name'];
+      document.getElementById('modalTitle').textContent = item.name;
       const priceEl = document.getElementById('modalPrice');
       priceEl.innerHTML = isSpecial
         ? `<span class="special-discount">$${price}</span><span class="orig-price">$${origPrice}</span>（特餐優惠）`
         : `$${price}`;
 
-      document.getElementById('riceSection')['style'].display = (type === 'main') ? 'block' : 'none';
+      document.getElementById('riceSection').style.display = (type === 'main') ? 'block' : 'none';
       selectedRice = '正常';
       document.querySelectorAll('.rice-btn').forEach((b, idx) => b.classList.toggle('active', idx === 0));
       document.getElementById('modalQty').value = 1;
@@ -575,6 +611,255 @@
     }
 
     function confirmAddItem() {
+      if (!modalItem) return;
       const qty = Math.max(1, parseInt(document.getElementById('modalQty').value, 10) || 1);
       const dept = document.getElementById('customerName').value.trim() || '未填部門';
-      const note =
+      const note = document.getElementById('noteInput').value.trim();
+      const rice = modalItem.type === 'main' ? selectedRice : '';
+
+      const existing = cart.find(c =>
+        c.dept === dept &&
+        c.type === modalItem.type &&
+        c.name === modalItem.name &&
+        c.rice === rice
+      );
+      if (existing) {
+        existing.qty += qty;
+        if (note) existing.note = note;
+      } else {
+        cart.push({
+          dept,
+          type: modalItem.type,
+          name: modalItem.name,
+          rice,
+          price: modalItem.effectivePrice,
+          qty,
+          note
+        });
+      }
+
+      closeModal();
+      renderMenu();
+      renderCart();
+    }
+
+    function removeCartItem(idx) {
+      cart.splice(idx, 1);
+      renderMenu();
+      renderCart();
+    }
+
+    function renderCart() {
+      const card = document.getElementById('cartCard');
+      const listEl = document.getElementById('cartList');
+      if (cart.length === 0) {
+        card.style.display = 'none';
+        document.getElementById('totalQty').textContent = '0';
+        document.getElementById('totalAmt').textContent = '0';
+        return;
+      }
+
+      card.style.display = 'block';
+      listEl.innerHTML = '';
+
+      const groups = {};
+      cart.forEach((item, idx) => {
+        if (!groups[item.dept]) groups[item.dept] = [];
+        groups[item.dept].push({ ...item, idx });
+      });
+
+      let totalQty = 0;
+      let totalAmt = 0;
+
+      Object.keys(groups).forEach(dept => {
+        const gDiv = document.createElement('div');
+        gDiv.className = 'cart-dept-group';
+        const gItems = groups[dept];
+        const gQty = gItems.reduce((s, x) => s + x.qty, 0);
+        const gAmt = gItems.reduce((s, x) => s + x.price * x.qty, 0);
+        totalQty += gQty;
+        totalAmt += gAmt;
+
+        const header = document.createElement('div');
+        header.className = 'cart-dept-header';
+        const deptSpan = document.createElement('span');
+        deptSpan.textContent = `👤 ${dept}`;
+        const sumSpan = document.createElement('span');
+        sumSpan.textContent = `${gQty} 份 ／ $${gAmt}`;
+        header.append(deptSpan, sumSpan);
+        gDiv.appendChild(header);
+
+        gItems.forEach(item => {
+          const line = document.createElement('div');
+          line.className = 'cart-line';
+          const riceTag = (item.type === 'main' && item.rice && item.rice !== '正常') ? `(${item.rice})` : '';
+
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = `${item.name}${riceTag} x${item.qty}`;
+
+          const rightSpan = document.createElement('span');
+          rightSpan.append(`$${item.price * item.qty}`);
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'cart-del';
+          delBtn.textContent = '刪除';
+          delBtn.onclick = () => removeCartItem(item.idx);
+          rightSpan.appendChild(delBtn);
+
+          line.append(nameSpan, rightSpan);
+          gDiv.appendChild(line);
+        });
+        listEl.appendChild(gDiv);
+      });
+
+      document.getElementById('totalQty').textContent = totalQty;
+      document.getElementById('totalAmt').textContent = totalAmt;
+    }
+
+    function switchNextDept() {
+      document.getElementById('customerName').value = '';
+      document.getElementById('noteInput').value = '';
+      document.getElementById('customerName').focus();
+      renderMenu();
+    }
+
+    async function submitAllOrders() {
+      if (cart.length === 0) {
+        alert('請先選擇餐點再送出喔！');
+        return;
+      }
+      const orderDate = document.getElementById('orderDate').value;
+      const location = document.getElementById('locationInput').value.trim();
+      const phone = document.getElementById('phoneInput').value.trim();
+
+      if (!orderDate) { alert('請選擇預訂日期'); return; }
+      if (!selectedTime) { alert('請選擇或設定取餐時間'); return; }
+      if (!location) { alert('請填寫公司行號／地址，或點選「自取」'); return; }
+      if (!phone) { alert('請填寫聯絡電話'); return; }
+
+      const currentDept = document.getElementById('customerName').value.trim() || '未填部門';
+      const currentNote = document.getElementById('noteInput').value.trim();
+
+      const groupMap = {};
+      cart.forEach(item => {
+        if (!groupMap[item.dept]) groupMap[item.dept] = { items: [], noteParts: [] };
+        const riceTag = (item.type === 'main' && item.rice && item.rice !== '正常') ? `(${item.rice})` : '';
+        groupMap[item.dept].items.push(`${item.name}${riceTag}x${item.qty}`);
+        if (item.note && !groupMap[item.dept].noteParts.includes(item.note)) {
+          groupMap[item.dept].noteParts.push(item.note);
+        }
+      });
+      if (currentNote && groupMap[currentDept] && !groupMap[currentDept].noteParts.includes(currentNote)) {
+        groupMap[currentDept].noteParts.push(currentNote);
+      }
+
+      const groups = Object.keys(groupMap).map(dept => ({
+        customer: dept === '未填部門' ? '' : dept,
+        phone,
+        itemsText: groupMap[dept].items.join('、'),
+        note: groupMap[dept].noteParts.join('、')
+      }));
+
+      const totalQty = cart.reduce((s, x) => s + x.qty, 0);
+      const totalAmt = cart.reduce((s, x) => s + x.price * x.qty, 0);
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.textContent = '送出中...';
+
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'submitWebOrder',
+            key: ACCESS_KEY,
+            payload: { date: orderDate, time: selectedTime, location, groups, totalQty, totalAmt }
+          })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (!data.ok) {
+          if (data.soldOut) await fetchInitData(orderDate, true);
+          alert(data.message || '送出失敗，請稍後再試');
+          return;
+        }
+
+        lastReceiptText = data.summary || '';
+        document.getElementById('receiptContent').textContent = lastReceiptText;
+        document.getElementById('receiptModal').classList.add('show');
+        cart = [];
+        document.getElementById('noteInput').value = '';
+        renderMenu();
+        renderCart();
+      } catch (err) {
+        alert('送出失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '確認送出訂單';
+      }
+    }
+
+    function fallbackCopy(text, onDone) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      onDone();
+    }
+
+    function copyReceipt() {
+      const btn = document.getElementById('copyBtn');
+      const done = () => {
+        btn.textContent = '✅ 已複製';
+        setTimeout(() => { btn.textContent = '📋 複製內容'; }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lastReceiptText).then(done).catch(() => fallbackCopy(lastReceiptText, done));
+      } else {
+        fallbackCopy(lastReceiptText, done);
+      }
+    }
+
+    function closeReceiptModal() {
+      document.getElementById('receiptModal').classList.remove('show');
+    }
+
+    function getTodayTaipei() {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Taipei',
+        year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(new Date());
+      const get = t => {
+        const p = parts.find(x => x.type === t);
+        return p ? p.value : '';
+      };
+      return `${get('year')}-${get('month')}-${get('day')}`;
+    }
+
+    function startApp() {
+      initTimeSelectors();
+      const dateEl = document.getElementById('orderDate');
+      dateEl.value = getTodayTaipei();
+      dateEl.addEventListener('change', () => fetchInitData(dateEl.value, false));
+      document.getElementById('customerName').addEventListener('input', () => renderMenu());
+
+      fetchInitData(dateEl.value, false);
+
+      if (window.liff && LIFF_ID) {
+        liff.init({ liffId: LIFF_ID }).catch(err => console.warn('LIFF init 略過：', err));
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startApp);
+    } else {
+      startApp();
+    }
+  </script>
+</body>
+</html>

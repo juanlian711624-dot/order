@@ -786,6 +786,36 @@
         }
 
         lastReceiptText = data.summary || '';
+
+        // 關鍵修復：自動以客人身分把訂單摘要發回 LINE 對話框
+        if (window.liff && liff.isInClient() && lastReceiptText) {
+          try {
+            await liff.sendMessages([
+              {
+                type: 'text',
+                text: `📝 我已送出訂單：\n\n${lastReceiptText}`
+              }
+            ]);
+          } catch (liffErr) {
+            console.warn('無法自動發送至 LINE 對話框：', liffErr);
+          }
+        }
+
+        document.getElementById('receiptContent').textContent = lastReceiptText;
+        document.getElementById('receiptModal').classList.add('show');
+        cart = [];
+        document.getElementById('noteInput').value = '';
+        renderMenu();
+        renderCart();
+      } catch (err) {
+        alert('送出失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '確認送出訂單';
+      }
+    }
+
+        lastReceiptText = data.summary || '';
         document.getElementById('receiptContent').textContent = lastReceiptText;
         document.getElementById('receiptModal').classList.add('show');
         cart = [];
